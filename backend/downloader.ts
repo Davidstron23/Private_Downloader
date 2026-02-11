@@ -1,0 +1,312 @@
+import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+
+// ---- Types ----
+
+export interface FormatConfig {
+  label: string;
+  extension: string;
+  description: string;
+  lossy: boolean;
+}
+
+export interface VideoInfo {
+  title: string;
+  duration: number;
+  thumbnail: string;
+  uploader: string;
+  id: string;
+}
+
+export interface DownloadProgress {
+  phase: 'downloading' | 'converting' | 'complete' | 'error';
+  percent: number;
+  speed?: string;
+  eta?: string;
+  size?: string;
+  filename?: string;
+  error?: string;
+}
+
+export interface DownloadResult {
+  filename: string;
+  filepath: string;
+  title: string;
+}
+
+export interface DependencyStatus {
+  ytdlp: boolean;
+  ffmpeg: boolean;
+}
+
+// ---- Config ----
+
+export const DOWNLOADS_DIR: string = path.join(__dirname, '..', 'downloads');
+
+export const SUPPORTED_FORMATS: Record<string, FormatConfig> = {
+  mp3: {
+    label: 'MP3',
+    extension: 'mp3',
+    description: 'El más compatible. Funciona en todo.',
+    lossy: true,
+  },
+  ogg: {
+    label: 'OGG Vorbis',
+    extension: 'vorbis',
+    description: 'Popular en videojuegos y mods.',
+    lossy: true,
+  },
+  opus: {
+    label: 'Opus',
+    extension: 'opus',
+    description: 'El más moderno y eficiente.',
+    lossy: true,
+  },
+  m4a: {
+    label: 'M4A (AAC)',
+    extension: 'm4a',
+    description: 'Formato Apple/iTunes.',
+    lossy: true,
+  },
+  wav: {
+    label: 'WAV',
+    extension: 'wav',
+    description: 'Sin compresión. Archivos grandes, calidad perfecta.',
+    lossy: false,
+  },
+  flac: {
+    label: 'FLAC',
+    extension: 'flac',
+    description: 'Compresión sin pérdida. Como un ZIP para audio.',
+    lossy: false,
+  },
+};
+
+if (!fs.existsSync(DOWNLOADS_DIR)) {
+  fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+}
+
+// ---- yt-dlp command ----
+
+interface YtdlpCommand {
+  command: string;
+  baseArgs: string[];
+}
+
+function getYtdlpCommand(): YtdlpCommand {
+  return {
+    command: 'python',
+    baseArgs: ['-m', 'yt_dlp'],
+  };
+}
+
+// ---- Validation ----
+
+export function isValidYouTubeUrl(url: string): boolean {
+  if (!url || typeof url !== 'string') return false;
+
+  const patterns: RegExp[] = [
+    /^(https?:\/\/)?(www\.)?youtube\.com\/watch\?v=[\w-]+(&[\w-]+=[\w-]+)*/,
+    /^(https?:\/\/)?(www\.)?youtu\.be\/[\w-]+(\?[\w-]+=[\w-]+(&[\w-]+=[\w-]+)*)*/,
+    /^(https?:\/\/)?(www\.)?youtube\.com\/shorts\/[\w-]+/,
+    /^(https?:\/\/)?music\.youtube\.com\/watch\?v=[\w-]+(&[\w-]+=[\w-]+)*/,
+  ];
+
+  return patterns.some((pattern) => pattern.test(url.trim()));
+}
+
+// ---- Video info ----
+
+export function getVideoInfo(url: string): Promise<VideoInfo> {
+  return new Promise((resolve, reject) => {
+    const { command, baseArgs } = getYtdlpCommand();
+    const args: string[] = [
+      ...baseArgs,
+      '--dump-json',
+      '--no-download',
+      '--no-warnings',
+      '--no-playlist',
+      url.trim(),
+    ];
+
+    const process: ChildProcessWithoutNullStreams = spawn(command, args);
+
+    let stdout = '';
+    let stderr = '';
+
+    const timeout = setTimeout(() => {
+      process.kill();
+      reject(new Error('Video info timed out after 15s'));
+    }, 15000);
+
+    process.stdout.on('data', (data: Buffer) => { stdout += data.toString(); });
+    process.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+
+    process.on('close', (code: number | null) => {
+      clearTimeout(timeout);
+      if (code !== 0) {
+        reject(new Error(`Failed to get video info: ${stderr}`));
+        return;
+      }
+      try {
+        const info = JSON.parse(stdout);
+        resolve({
+          title: info.title,
+          duration: info.duration,
+          thumbnail: info.thumbnail,
+          uploader: info.uploader,
+          id: info.id,
+        });
+      } catch {
+        reject(new Error('Failed to parse video info'));
+      }
+    });
+  });
+}
+
+// ---- Main download ----
+
+export function downloadAudio(
+  url: string,
+  format: string = 'mp3',
+  onProgress: (progress: DownloadProgress) => void = () => {}
+): Promise<DownloadResult> {
+  return new Promise((resolve, reject) => {
+    const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
+    if (!formatConfig) {
+      reject(new Error(`Unsupported format: ${format}`));
+      return;
+    }
+
+    const outputTemplate: string = path.join(DOWNLOADS_DIR, '%(title)s [%(id)s].%(ext)s');
+    const { command, baseArgs } = getYtdlpCommand();
+
+    const args: string[] = [
+      ...baseArgs,
+      '--no-warnings',
+      '-x',
+      '--audio-format', formatConfig.extension,
+      '--audio-quality', '0',
+      '--newline',
+      '--no-playlist',
+      '-o', outputTemplate,
+      url.trim(),
+    ];
+
+    const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args);
+    let lastFilename = '';
+    let stderr = '';
+
+    ytdlp.stdout.on('data', (data: Buffer) => {
+      const lines: string[] = data.toString().split('\n');
+
+      for (const line of lines) {
+        const progressMatch = line.match(
+          /\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/
+        );
+
+        if (progressMatch) {
+          onProgress({
+            phase: 'downloading',
+            percent: parseFloat(progressMatch[1]),
+            size: progressMatch[2],
+            speed: progressMatch[3],
+            eta: progressMatch[4],
+          });
+        }
+
+        if (line.includes('[ExtractAudio]') || line.includes('[Merger]')) {
+          onProgress({ phase: 'converting', percent: 99 });
+        }
+
+        const destMatch = line.match(/Destination:\s+(.+)/);
+        if (destMatch) {
+          lastFilename = destMatch[1].trim();
+        }
+
+        const alreadyMatch = line.match(/\[download\]\s+(.+)\s+has already been downloaded/);
+        if (alreadyMatch) {
+          lastFilename = alreadyMatch[1].trim();
+        }
+      }
+    });
+
+    ytdlp.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+
+    ytdlp.on('close', (code: number | null) => {
+      if (code !== 0) {
+        onProgress({ phase: 'error', percent: 0, error: stderr });
+        reject(new Error(`Download failed: ${stderr}`));
+        return;
+      }
+
+      let filepath: string = lastFilename;
+      const expectedExt: string = format === 'ogg' ? '.ogg' : `.${format}`;
+
+      if (!filepath || !fs.existsSync(filepath)) {
+        const files = fs.readdirSync(DOWNLOADS_DIR)
+          .filter((f: string) => {
+            const ext = path.extname(f).toLowerCase();
+            if (format === 'ogg') return ext === '.ogg' || ext === '.vorbis';
+            return ext === expectedExt;
+          })
+          .map((f: string) => ({
+            name: f,
+            path: path.join(DOWNLOADS_DIR, f),
+            mtime: fs.statSync(path.join(DOWNLOADS_DIR, f)).mtime,
+          }))
+          .sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
+
+        if (files.length > 0) {
+          filepath = files[0].path;
+        }
+      }
+
+      if (!filepath || !fs.existsSync(filepath)) {
+        reject(new Error('Audio file not found after download'));
+        return;
+      }
+
+      const filename: string = path.basename(filepath);
+      onProgress({ phase: 'complete', percent: 100, filename });
+      resolve({
+        filename,
+        filepath,
+        title: filename.replace(/\.[^.]+$/, ''),
+      });
+    });
+
+    ytdlp.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') {
+        reject(new Error('python not found! Make sure Python is installed and in your PATH.'));
+      } else {
+        reject(err);
+      }
+    });
+  });
+}
+
+// ---- Check dependencies ----
+
+export function checkDependencies(): Promise<DependencyStatus> {
+  return new Promise((resolve) => {
+    const { command, baseArgs } = getYtdlpCommand();
+
+    const checkYtdlp = new Promise<boolean>((res) => {
+      const p = spawn(command, [...baseArgs, '--version']);
+      p.on('close', (code: number | null) => res(code === 0));
+      p.on('error', () => res(false));
+    });
+
+    const checkFfmpeg = new Promise<boolean>((res) => {
+      const p = spawn('ffmpeg', ['-version']);
+      p.on('close', (code: number | null) => res(code === 0));
+      p.on('error', () => res(false));
+    });
+
+    Promise.all([checkYtdlp, checkFfmpeg]).then(([ytdlp, ffmpeg]) => {
+      resolve({ ytdlp, ffmpeg });
+    });
+  });
+}
