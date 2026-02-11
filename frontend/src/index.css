@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-surface-light-200 dark:bg-surface-900;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-surface-light-400 dark:bg-surface-700 rounded;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-accent-500;
+}
+
+/* SMOOTH SCROLL */
+html {
+  scroll-behavior: smooth;
+}
+
+/* BODY - Colores dinámicos */
+body {
+  @apply bg-surface-light-100 dark:bg-surface-900
+         text-gray-900 dark:text-zinc-100
+         font-body transition-colors duration-300;
+}
+
+/* GLOW EFFECTS - Mejorados */
+.glow-accent {
+  box-shadow: 0 0 20px rgba(0, 229, 153, 0.15),
+              0 0 60px rgba(0, 229, 153, 0.05);
+}
+
+.glow-accent-strong {
+  box-shadow: 0 0 20px rgba(0, 229, 153, 0.3),
+              0 0 60px rgba(0, 229, 153, 0.1),
+              0 0 100px rgba(0, 229, 153, 0.05);
+}
+
+/* Nueva clase para modo claro */
+.glow-accent-light {
+  box-shadow: 0 0 15px rgba(0, 229, 153, 0.2),
+              0 0 40px rgba(0, 229, 153, 0.08);
+}
+
+/* NOISE TEXTURE - Ajustado para modo claro */
+.noise-bg::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.03;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 9999;
+}
+
+/* Modo claro: noise más sutil */
+:not(.dark) .noise-bg::before {
+  opacity: 0.015;
+}
+
+/* DRAG & DROP ACTIVE */
+.drop-active {
+  @apply border-accent-500 dark:border-accent-400 !important;
+  background-color: rgba(0, 229, 153, 0.05) !important;
+}
+
+/* GRADIENT BACKGROUNDS - Nuevos efectos visuales */
+.gradient-accent {
+  background: linear-gradient(135deg,
+    rgba(0, 229, 153, 0.1) 0%,
+    rgba(0, 229, 153, 0.05) 50%,
+    transparent 100%);
+}
+
+.gradient-radial-accent {
+  background: radial-gradient(circle at top right,
+    rgba(0, 229, 153, 0.08) 0%,
+    transparent 60%);
+}
+
+/* GLASSMORPHISM EFFECT */
+.glass {
+  @apply backdrop-blur-md bg-white/70 dark:bg-surface-900/70
+         border border-surface-light-300/50 dark:border-surface-700/50;
+}
+
+/* ANIMATIONS - Mejoradas */
+@keyframes shimmer {
+  0% { background-position: -1000px 0; }
+  100% { background-position: 1000px 0; }
+}
+
+.shimmer {
+  animation: shimmer 2s infinite linear;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 229, 153, 0.1) 50%,
+    transparent 100%
+  );
+  background-size: 1000px 100%;
+}

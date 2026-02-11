@@ -1,0 +1,204 @@
+import { useState, useEffect } from 'react';
+import { useSocket } from './hooks/useSocket';
+import { parseTextForUrls } from './utils/fileParser';
+import StatusBanner from './components/StatusBanner';
+import FormatSelector from './components/FormatSelector';
+import UrlInput from './components/UrlInput';
+import DownloadQueue from './components/DownloadQueue';
+import FileLibrary from './components/FileLibrary';
+import ThemeToggle from './components/ThemeToggle';
+
+export default function App() {
+  const [urlText, setUrlText] = useState<string>('');
+  const [format, setFormat] = useState<string>('mp3');
+  const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [libraryRefresh, setLibraryRefresh] = useState<number>(0);
+
+  const {
+    isConnected,
+    downloads,
+    queueStatus,
+    queueDone,
+    serverStatus,
+    startDownload,
+    cancelDownload,
+    clearDownloads,
+  } = useSocket();
+
+  useEffect(() => {
+    if (queueDone) {
+      setIsDownloading(false);
+      setLibraryRefresh((prev) => prev + 1);
+    }
+  }, [queueDone]);
+
+  const handleStartDownload = (): void => {
+    const urls = parseTextForUrls(urlText);
+    if (urls.length === 0) return;
+    setIsDownloading(true);
+    startDownload(urls, format);
+  };
+
+  const handleCancel = (): void => {
+    cancelDownload();
+    setIsDownloading(false);
+  };
+
+  const parsedUrls = parseTextForUrls(urlText);
+  const canStart = parsedUrls.length > 0 && isConnected && !isDownloading;
+
+  return (
+    <div className="noise-bg min-h-screen bg-surface-light-100 dark:bg-surface-900 transition-colors duration-300 relative overflow-hidden">
+
+      {/* Background effects */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        {/* Diffused circles - Dark mode */}
+        <div className="hidden dark:block absolute inset-0">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-96 h-96 bg-accent-400/10 rounded-full blur-3xl" />
+        </div>
+
+        {/* Diffused circles - Light mode */}
+        <div className="block dark:hidden absolute inset-0">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-accent-400/20 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-96 h-96 bg-accent-300/15 rounded-full blur-3xl" />
+        </div>
+      </div>
+
+      {/* Content wrapper con z-index para estar sobre los gradients */}
+      <div className="relative z-10 max-w-2xl mx-auto px-4 py-8 sm:py-12">
+
+        <header className="mb-8 sm:mb-10">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-accent-200 dark:bg-accent-500/10 border-2 border-accent-600 dark:border-accent-400/20 flex items-center justify-center glow-accent">
+                <svg className="w-5 h-5 text-accent-700 dark:text-accent-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+              </div>
+              <div>
+                <h1 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-zinc-100 tracking-tight">
+                  Private Downloader
+                </h1>
+                <p className="text-xs text-slate-600 dark:text-zinc-600 font-display">
+                  No ads · No tracking · Your music, your rules
+                </p>
+              </div>
+            </div>
+
+            {/* ThemeToggle */}
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <div className="mb-6">
+          <StatusBanner isConnected={isConnected} serverStatus={serverStatus} />
+        </div>
+
+        <div className="space-y-5 mb-8">
+          <FormatSelector format={format} onChange={setFormat} />
+
+          <UrlInput urlText={urlText} onUrlTextChange={setUrlText} />
+
+          <div className="flex items-center gap-3">
+            {!isDownloading ? (
+              <button
+                onClick={handleStartDownload}
+                disabled={!canStart}
+                className={`
+                  flex-1 sm:flex-none
+                  flex items-center justify-center gap-2
+                  px-6 py-3 rounded-lg
+                  font-display font-bold text-sm uppercase tracking-wider
+                  transition-all duration-300
+                  ${canStart
+                    ? 'bg-accent-500 dark:bg-accent-500 text-white hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
+                    : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
+                  }
+                `}
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
+              </button>
+            ) : (
+              <button
+                onClick={handleCancel}
+                className="
+                  flex-1 sm:flex-none
+                  flex items-center justify-center gap-2
+                  px-6 py-3 rounded-lg
+                  bg-red-100 dark:bg-danger/10
+                  border-2 border-red-500 dark:border-danger/30
+                  text-red-700 dark:text-danger
+                  font-display font-bold text-sm uppercase tracking-wider
+                  hover:bg-red-200 dark:hover:bg-danger/20
+                  transition-all duration-300
+                "
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
+                    d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Cancel
+              </button>
+            )}
+
+            {urlText.trim() && !isDownloading && (
+              <button
+                onClick={() => setUrlText('')}
+                className="
+                  p-3 rounded-lg
+                  bg-surface-light-200 dark:bg-surface-800
+                  border-2 border-surface-light-500 dark:border-surface-700
+                  text-slate-700 dark:text-zinc-500
+                  hover:text-slate-900 dark:hover:text-zinc-300
+                  hover:border-slate-700 dark:hover:border-surface-600
+                  transition-all duration-200
+                "
+                title="Clear URLs"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mb-8">
+          <DownloadQueue
+            downloads={downloads}
+            queueStatus={queueStatus}
+            queueDone={queueDone}
+          />
+          {queueDone && downloads.size > 0 && (
+            <button
+              onClick={clearDownloads}
+              className="
+                mt-3 text-xs font-display text-slate-600 dark:text-zinc-600
+                hover:text-slate-900 dark:hover:text-zinc-400 transition-colors
+              "
+            >
+              Clear queue
+            </button>
+          )}
+        </div>
+
+        <div className="border-t-2 border-surface-light-300 dark:border-surface-800 pt-6">
+          <FileLibrary refreshTrigger={libraryRefresh} />
+        </div>
+
+        <footer className="mt-12 pt-6 border-t-2 border-surface-light-300 dark:border-surface-900 text-center">
+          <p className="text-xs text-slate-600 dark:text-zinc-700 font-display">
+            Private Downloader v1.0 · For personal use only
+          </p>
+        </footer>
+      </div>
+    </div>
+  );
+}
