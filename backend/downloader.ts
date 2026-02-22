@@ -130,7 +130,7 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
       url.trim(),
     ];
 
-    const process: ChildProcessWithoutNullStreams = spawn(command, args);
+    const process: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
 
     let stdout = '';
     let stderr = '';
@@ -194,7 +194,7 @@ export function downloadAudio(
       url.trim(),
     ];
 
-    const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args);
+    const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
     let lastFilename = '';
     let stderr = '';
 
@@ -292,17 +292,26 @@ export function downloadAudio(
 export function checkDependencies(): Promise<DependencyStatus> {
   return new Promise((resolve) => {
     const { command, baseArgs } = getYtdlpCommand();
+    const spawnOpts = { stdio: 'pipe' as const, windowsHide: true };
 
     const checkYtdlp = new Promise<boolean>((res) => {
-      const p = spawn(command, [...baseArgs, '--version']);
-      p.on('close', (code: number | null) => res(code === 0));
-      p.on('error', () => res(false));
+      try {
+        const p = spawn(command, [...baseArgs, '--version'], spawnOpts);
+        p.on('close', (code: number | null) => res(code === 0));
+        p.on('error', () => res(false));
+      } catch {
+        res(false);
+      }
     });
 
     const checkFfmpeg = new Promise<boolean>((res) => {
-      const p = spawn('ffmpeg', ['-version']);
-      p.on('close', (code: number | null) => res(code === 0));
-      p.on('error', () => res(false));
+      try {
+        const p = spawn('ffmpeg', ['-version'], spawnOpts);
+        p.on('close', (code: number | null) => res(code === 0));
+        p.on('error', () => res(false));
+      } catch {
+        res(false);
+      }
     });
 
     Promise.all([checkYtdlp, checkFfmpeg]).then(([ytdlp, ffmpeg]) => {
