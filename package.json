@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "start": "pnpm install --frozen-lockfile && pnpm dev",
     "dev": "pnpm --parallel -r dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
