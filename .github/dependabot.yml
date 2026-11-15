@@ -7,8 +7,20 @@ updates:
     cooldown:
       default-days: 3 # don't propose versions published less than 3 days ago
     groups:
+      react: # react and react-dom must always move together
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # React 19 is its own upgrade; until then, don't propose majors for any of the pair
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/react'
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/react-dom'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
