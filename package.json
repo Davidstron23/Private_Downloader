@@ -3,13 +3,11 @@
     "version": "1.0.0",
     "description": "Local YouTube to audio downloader. No ads, no malware.",
     "private": true,
-    "scripts": {
-      "install:all": "cd backend && npm install && cd ../frontend && npm install",
-      "dev:backend": "cd backend && npm run dev",
-      "dev:frontend": "cd frontend && npm run dev",
-      "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
+    "packageManager": "pnpm@12.21.0",
+    "engines": {
+      "node": ">=24"
     },
-    "devDependencies": {
-      "concurrently": "^8.2.2"
+    "scripts": {
+      "dev": "pnpm --parallel -r dev"
     }
   }
