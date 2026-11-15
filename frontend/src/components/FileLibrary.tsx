@@ -17,20 +17,20 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
+    const fetchFiles = async (): Promise<void> => {
+      try {
+        const res = await fetch('/api/files');
+        const data: FileItem[] = await res.json();
+        setFiles(data);
+      } catch (err) {
+        console.error('Failed to fetch files:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchFiles();
   }, [refreshTrigger]);
-
-  const fetchFiles = async (): Promise<void> => {
-    try {
-      const res = await fetch('/api/files');
-      const data: FileItem[] = await res.json();
-      setFiles(data);
-    } catch (err) {
-      console.error('Failed to fetch files:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const deleteFile = async (filename: string): Promise<void> => {
     if (!window.confirm(`Delete ${filename}?`)) return;
