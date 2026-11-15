@@ -13,7 +13,8 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r exec tsc --noEmit -p ."
+    "typecheck": "pnpm -r exec tsc --noEmit -p .",
+    "build": "pnpm -r build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
