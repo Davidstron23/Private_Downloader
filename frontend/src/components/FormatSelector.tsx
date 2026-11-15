@@ -13,12 +13,12 @@ interface FormatSelectorProps {
 }
 
 const FORMATS: FormatOption[] = [
-  { value: 'mp3',  label: 'MP3',        desc: 'Universal, funciona en todo', tag: 'Recommended' },
-  { value: 'ogg',  label: 'OGG Vorbis', desc: 'Popular en videojuegos y mods', tag: 'For mods' },
-  { value: 'opus', label: 'Opus',       desc: 'Moderno, mejor calidad/tamaño', tag: null },
-  { value: 'm4a',  label: 'M4A (AAC)',  desc: 'Formato Apple/iTunes', tag: null },
-  { value: 'flac', label: 'FLAC',       desc: 'Sin pérdida, archivos grandes', tag: 'Lossless' },
-  { value: 'wav',  label: 'WAV',        desc: 'Sin comprimir, máxima calidad', tag: 'Lossless' },
+  { value: 'mp3', label: 'MP3', desc: 'Universal, funciona en todo', tag: 'Recommended' },
+  { value: 'ogg', label: 'OGG Vorbis', desc: 'Popular en videojuegos y mods', tag: 'For mods' },
+  { value: 'opus', label: 'Opus', desc: 'Moderno, mejor calidad/tamaño', tag: null },
+  { value: 'm4a', label: 'M4A (AAC)', desc: 'Formato Apple/iTunes', tag: null },
+  { value: 'flac', label: 'FLAC', desc: 'Sin pérdida, archivos grandes', tag: 'Lossless' },
+  { value: 'wav', label: 'WAV', desc: 'Sin comprimir, máxima calidad', tag: 'Lossless' },
 ];
 
 export default function FormatSelector({ format, onChange }: FormatSelectorProps) {
@@ -55,7 +55,12 @@ export default function FormatSelector({ format, onChange }: FormatSelectorProps
           ))}
         </select>
         <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
-          <svg className="w-4 h-4 text-slate-700 dark:text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg
+            className="w-4 h-4 text-slate-700 dark:text-zinc-500"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
           </svg>
         </div>

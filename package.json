@@ -1,13 +1,18 @@
 {
-    "name": "private-downloader",
-    "version": "1.0.0",
-    "description": "Local YouTube to audio downloader. No ads, no malware.",
-    "private": true,
-    "packageManager": "pnpm@12.21.0",
-    "engines": {
-      "node": ">=24"
-    },
-    "scripts": {
-      "dev": "pnpm --parallel -r dev"
-    }
+  "name": "private-downloader",
+  "version": "1.0.0",
+  "description": "Local YouTube to audio downloader. No ads, no malware.",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
   }
+}

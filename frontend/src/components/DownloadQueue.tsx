@@ -19,13 +19,41 @@ interface PhaseConfig {
 }
 
 const PHASE_CONFIG: Record<string, PhaseConfig> = {
-  pending:     { color: 'text-slate-500 dark:text-zinc-500',      bg: 'bg-slate-400 dark:bg-zinc-700',      label: 'Waiting...' },
-  starting:    { color: 'text-orange-700 dark:text-warn',         bg: 'bg-orange-600 dark:bg-warn',         label: 'Getting info...' },
-  downloading: { color: 'text-accent-700 dark:text-accent-500',   bg: 'bg-accent-600 dark:bg-accent-500',   label: 'Downloading' },
-  converting:  { color: 'text-purple-700 dark:text-purple-400',   bg: 'bg-purple-600 dark:bg-purple-400',   label: 'Converting' },
-  complete:    { color: 'text-accent-700 dark:text-accent-500',   bg: 'bg-accent-600 dark:bg-accent-500',   label: 'Complete!' },
-  error:       { color: 'text-red-700 dark:text-danger',          bg: 'bg-red-600 dark:bg-danger',          label: 'Failed' },
-  invalid:     { color: 'text-red-700 dark:text-danger',          bg: 'bg-red-600 dark:bg-danger',          label: 'Invalid URL' },
+  pending: {
+    color: 'text-slate-500 dark:text-zinc-500',
+    bg: 'bg-slate-400 dark:bg-zinc-700',
+    label: 'Waiting...',
+  },
+  starting: {
+    color: 'text-orange-700 dark:text-warn',
+    bg: 'bg-orange-600 dark:bg-warn',
+    label: 'Getting info...',
+  },
+  downloading: {
+    color: 'text-accent-700 dark:text-accent-500',
+    bg: 'bg-accent-600 dark:bg-accent-500',
+    label: 'Downloading',
+  },
+  converting: {
+    color: 'text-purple-700 dark:text-purple-400',
+    bg: 'bg-purple-600 dark:bg-purple-400',
+    label: 'Converting',
+  },
+  complete: {
+    color: 'text-accent-700 dark:text-accent-500',
+    bg: 'bg-accent-600 dark:bg-accent-500',
+    label: 'Complete!',
+  },
+  error: {
+    color: 'text-red-700 dark:text-danger',
+    bg: 'bg-red-600 dark:bg-danger',
+    label: 'Failed',
+  },
+  invalid: {
+    color: 'text-red-700 dark:text-danger',
+    bg: 'bg-red-600 dark:bg-danger',
+    label: 'Invalid URL',
+  },
 };
 
 function DownloadItemCard({ data }: { data: DownloadItem }) {
@@ -33,14 +61,16 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
   const percent = data.percent || 0;
 
   return (
-    <div className={`
+    <div
+      className={`
       animate-slide-up
       bg-white dark:bg-surface-900
       border-2 rounded-lg p-4 shadow-sm
       transition-all duration-300
       ${data.phase === 'complete' ? 'border-accent-600 dark:border dark:border-accent-500/30' : 'border-surface-light-400 dark:border dark:border-surface-700'}
       ${data.phase === 'error' || data.phase === 'invalid' ? 'border-red-600 dark:border dark:border-danger/30' : ''}
-    `}>
+    `}
+    >
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm text-slate-900 dark:text-zinc-200 truncate font-medium">
@@ -93,12 +123,18 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
             "
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+              />
             </svg>
             Save file
           </a>
-          <span className="text-xs text-slate-600 dark:text-zinc-600 truncate">{data.filename}</span>
+          <span className="text-xs text-slate-600 dark:text-zinc-600 truncate">
+            {data.filename}
+          </span>
         </div>
       )}
 

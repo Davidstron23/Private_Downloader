@@ -49,7 +49,6 @@ export default function App() {
 
   return (
     <div className="noise-bg min-h-screen bg-surface-light-100 dark:bg-surface-900 transition-colors duration-300 relative overflow-hidden">
-
       {/* Background effects */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
         {/* Diffused circles - Dark mode */}
@@ -67,14 +66,22 @@ export default function App() {
 
       {/* Content wrapper con z-index para estar sobre los gradients */}
       <div className="relative z-10 max-w-2xl mx-auto px-4 py-8 sm:py-12">
-
         <header className="mb-8 sm:mb-10">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-accent-200 dark:bg-accent-500/10 border-2 border-accent-600 dark:border-accent-400/20 flex items-center justify-center glow-accent">
-                <svg className="w-5 h-5 text-accent-700 dark:text-accent-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                <svg
+                  className="w-5 h-5 text-accent-700 dark:text-accent-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                  />
                 </svg>
               </div>
               <div>
@@ -112,15 +119,20 @@ export default function App() {
                   px-6 py-3 rounded-lg
                   font-display font-bold text-sm uppercase tracking-wider
                   transition-all duration-300
-                  ${canStart
-                    ? 'bg-accent-500 dark:bg-accent-500 text-white hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
-                    : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
+                  ${
+                    canStart
+                      ? 'bg-accent-500 dark:bg-accent-500 text-white hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
+                      : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
                   }
                 `}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.5}
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                  />
                 </svg>
                 Download {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
               </button>
@@ -140,8 +152,12 @@ export default function App() {
                 "
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
-                    d="M6 18L18 6M6 6l12 12" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.5}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 </svg>
                 Cancel
               </button>
@@ -162,8 +178,12 @@ export default function App() {
                 title="Clear URLs"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                  />
                 </svg>
               </button>
             )}
@@ -171,11 +191,7 @@ export default function App() {
         </div>
 
         <div className="mb-8">
-          <DownloadQueue
-            downloads={downloads}
-            queueStatus={queueStatus}
-            queueDone={queueDone}
-          />
+          <DownloadQueue downloads={downloads} queueStatus={queueStatus} queueDone={queueDone} />
           {queueDone && downloads.size > 0 && (
             <button
               onClick={clearDownloads}
