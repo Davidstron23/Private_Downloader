@@ -9,6 +9,7 @@ export interface FormatConfig {
   extension: string;
   description: string;
   lossy: boolean;
+  kind: 'audio' | 'video';
 }
 
 export interface VideoInfo {
@@ -50,36 +51,49 @@ export const SUPPORTED_FORMATS: Record<string, FormatConfig> = {
     extension: 'mp3',
     description: 'El más compatible. Funciona en todo.',
     lossy: true,
+    kind: 'audio',
   },
   ogg: {
     label: 'OGG Vorbis',
     extension: 'vorbis',
     description: 'Popular en videojuegos y mods.',
     lossy: true,
+    kind: 'audio',
   },
   opus: {
     label: 'Opus',
     extension: 'opus',
     description: 'El más moderno y eficiente.',
     lossy: true,
+    kind: 'audio',
   },
   m4a: {
     label: 'M4A (AAC)',
     extension: 'm4a',
     description: 'Formato Apple/iTunes.',
     lossy: true,
+    kind: 'audio',
   },
   wav: {
     label: 'WAV',
     extension: 'wav',
     description: 'Sin compresión. Archivos grandes, calidad perfecta.',
     lossy: false,
+    kind: 'audio',
   },
   flac: {
     label: 'FLAC',
     extension: 'flac',
     description: 'Compresión sin pérdida. Como un ZIP para audio.',
     lossy: false,
+    kind: 'audio',
+  },
+  mp4: {
+    label: 'MP4',
+    extension: 'mp4',
+    description: 'Vídeo con imagen y sonido. Se reproduce en cualquier sitio.',
+    lossy: true,
+    kind: 'video',
   },
 };
 
@@ -169,6 +183,36 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
   });
 }
 
+// ---- Download arguments ----
+
+export function buildDownloadArgs(url: string, format: string): string[] {
+  const formatConfig: FormatConfig = SUPPORTED_FORMATS[format];
+  const outputTemplate: string = path.join(DOWNLOADS_DIR, '%(title)s [%(id)s].%(ext)s');
+
+  const common: string[] = ['--newline', '--no-playlist', '-o', outputTemplate, url.trim()];
+
+  if (formatConfig.kind === 'video') {
+    return [
+      '--no-warnings',
+      '-f',
+      'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
+      '--merge-output-format',
+      formatConfig.extension,
+      ...common,
+    ];
+  }
+
+  return [
+    '--no-warnings',
+    '-x',
+    '--audio-format',
+    formatConfig.extension,
+    '--audio-quality',
+    '0',
+    ...common,
+  ];
+}
+
 // ---- Main download ----
 
 export function downloadAudio(
@@ -183,23 +227,8 @@ export function downloadAudio(
       return;
     }
 
-    const outputTemplate: string = path.join(DOWNLOADS_DIR, '%(title)s [%(id)s].%(ext)s');
     const { command, baseArgs } = getYtdlpCommand();
-
-    const args: string[] = [
-      ...baseArgs,
-      '--no-warnings',
-      '-x',
-      '--audio-format',
-      formatConfig.extension,
-      '--audio-quality',
-      '0',
-      '--newline',
-      '--no-playlist',
-      '-o',
-      outputTemplate,
-      url.trim(),
-    ];
+    const args: string[] = [...baseArgs, ...buildDownloadArgs(url, format)];
 
     const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
     let lastFilename = '';
@@ -225,6 +254,11 @@ export function downloadAudio(
 
         if (line.includes('[ExtractAudio]') || line.includes('[Merger]')) {
           onProgress({ phase: 'converting', percent: 99 });
+        }
+
+        const mergeMatch = line.match(/\[Merger\] Merging formats into "(.+)"/);
+        if (mergeMatch) {
+          lastFilename = mergeMatch[1].trim();
         }
 
         const destMatch = line.match(/Destination:\s+(.+)/);

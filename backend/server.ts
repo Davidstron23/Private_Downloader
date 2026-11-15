@@ -16,16 +16,9 @@ import {
   DOWNLOADS_DIR,
   DownloadProgress,
 } from './downloader';
+import { listLibraryFiles } from './library';
 
 // ---- Types ----
-
-interface FileInfo {
-  filename: string;
-  format: string;
-  size: number;
-  sizeFormatted: string;
-  createdAt: Date;
-}
 
 interface DownloadStartData {
   urls: string[];
@@ -90,22 +83,7 @@ app.get('/api/files', (req: Request, res: Response) => {
       return res.json([]);
     }
 
-    const audioExtensions = ['.mp3', '.ogg', '.opus', '.m4a', '.wav', '.flac'];
-
-    const files: FileInfo[] = fs
-      .readdirSync(DOWNLOADS_DIR)
-      .filter((f: string) => audioExtensions.includes(path.extname(f).toLowerCase()))
-      .map((f: string) => {
-        const stats = fs.statSync(path.join(DOWNLOADS_DIR, f));
-        return {
-          filename: f,
-          format: path.extname(f).replace('.', '').toUpperCase(),
-          size: stats.size,
-          sizeFormatted: formatBytes(stats.size),
-          createdAt: stats.birthtime,
-        };
-      })
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const files = listLibraryFiles(DOWNLOADS_DIR);
 
     res.json(files);
   } catch {
@@ -287,16 +265,6 @@ io.on('connection', (socket: Socket) => {
     console.log(`Client disconnected: ${socket.id}`);
   });
 });
-
-// ---- Utils ----
-
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 Bytes';
-  const k = 1024;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-}
 
 // ---- Start ----
 
