@@ -19,6 +19,7 @@ const FORMATS: FormatOption[] = [
   { value: 'm4a', label: 'M4A (AAC)', desc: 'Formato Apple/iTunes', tag: null },
   { value: 'flac', label: 'FLAC', desc: 'Sin pérdida, archivos grandes', tag: 'Lossless' },
   { value: 'wav', label: 'WAV', desc: 'Sin comprimir, máxima calidad', tag: 'Lossless' },
+  { value: 'mp4', label: 'MP4 (vídeo)', desc: 'Vídeo con imagen y sonido', tag: 'Video' },
 ];
 
 export default function FormatSelector({ format, onChange }: FormatSelectorProps) {

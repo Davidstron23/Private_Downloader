@@ -4,7 +4,7 @@
 
 ## English
 
-Download the audio of YouTube videos to your own computer, without ads, pop-ups or tracking. Paste one or more links, or drop a CSV or Excel file with a list of them, choose a format and follow the progress live.
+Download YouTube videos, or just their audio, to your own computer, without ads, pop-ups or tracking. Paste one or more links, or drop a CSV or Excel file with a list of them, choose a format and follow the progress live.
 
 It runs locally: your computer does the downloading and keeps the files. Nothing goes through a third-party server.
 
@@ -12,7 +12,8 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 
 - Paste links one per line, or separated by commas or spaces.
 - Load a `.csv`, `.xlsx` or `.xls` file and the YouTube links in it are extracted automatically.
-- Formats: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC and WAV.
+- Audio formats: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC and WAV.
+- Full videos, with picture and sound, as MP4.
 - Live progress for each download, and a cancel button for the queue.
 - A library with the downloaded files, which you can download again from the browser or delete.
 - Supported links: `youtube.com/watch`, `youtu.be`, Shorts and YouTube Music.
@@ -69,7 +70,6 @@ Every pull request runs formatting, lint, type and test checks, the build and a 
 
 - A public website or hosted service. The tool is meant to run on your own computer.
 - Downloading whole playlists: a link with a playlist downloads only that video.
-- Downloading video. Audio only.
 
 ### Disclaimer
 
@@ -79,7 +79,7 @@ For personal use. Only download content you have the right to download, and resp
 
 ## Español
 
-Descarga el audio de vídeos de YouTube en tu propio ordenador, sin anuncios, ventanas emergentes ni rastreo. Pega uno o varios enlaces, o arrastra un CSV o un Excel con una lista, elige el formato y sigue el progreso en directo.
+Descarga vídeos de YouTube, o solo su audio, en tu propio ordenador, sin anuncios, ventanas emergentes ni rastreo. Pega uno o varios enlaces, o arrastra un CSV o un Excel con una lista, elige el formato y sigue el progreso en directo.
 
 Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pasa por un servidor de terceros.
 
@@ -87,7 +87,8 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 
 - Pegar enlaces uno por línea, o separados por comas o espacios.
 - Cargar un `.csv`, `.xlsx` o `.xls` y sacar de él los enlaces de YouTube automáticamente.
-- Formatos: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC y WAV.
+- Formatos de audio: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC y WAV.
+- Vídeos completos, con imagen y sonido, en MP4.
 - Progreso en directo de cada descarga y botón para cancelar la cola.
 - Una biblioteca con los ficheros descargados, que puedes volver a bajar desde el navegador o borrar.
 - Enlaces admitidos: `youtube.com/watch`, `youtu.be`, Shorts y YouTube Music.
@@ -144,7 +145,6 @@ Cada pull request comprueba el formato, el lint, los tipos, los tests y el build
 
 - Una web pública o un servicio alojado. La herramienta está pensada para ejecutarse en tu propio ordenador.
 - Descargar listas de reproducción completas: un enlace con lista descarga solo ese vídeo.
-- Descargar vídeo. Solo audio.
 
 ### Aviso
 

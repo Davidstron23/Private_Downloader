@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isValidYouTubeUrl } from './downloader';
+import { buildDownloadArgs, isValidYouTubeUrl } from './downloader';
 
 describe('isValidYouTubeUrl', () => {
   it('acepta enlaces watch, youtu.be, shorts y music', () => {
@@ -29,5 +29,30 @@ describe('isValidYouTubeUrl', () => {
     for (const text of texts) {
       expect(isValidYouTubeUrl(text), JSON.stringify(text)).toBe(false);
     }
+  });
+});
+
+describe('buildDownloadArgs', () => {
+  const url = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
+
+  it('pide vídeo y audio unidos en MP4 cuando el formato es MP4', () => {
+    const args = buildDownloadArgs(url, 'mp4');
+
+    expect(args).not.toContain('-x');
+    expect(args).not.toContain('--audio-format');
+
+    const selector = args[args.indexOf('-f') + 1];
+    expect(selector).toContain('avc1');
+    expect(selector).toContain('m4a');
+
+    expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mp4');
+  });
+
+  it('sigue pidiendo solo el audio para los formatos de audio', () => {
+    const args = buildDownloadArgs(url, 'mp3');
+
+    expect(args).toContain('-x');
+    expect(args[args.indexOf('--audio-format') + 1]).toBe('mp3');
+    expect(args).not.toContain('--merge-output-format');
   });
 });
