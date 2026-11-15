@@ -11,8 +11,8 @@ if (rootElement) {
       <ThemeProvider>
         <App />
       </ThemeProvider>
-    </React.StrictMode>
+    </React.StrictMode>,
   );
 } else {
-  console.error("Root element not found");
+  console.error('Root element not found');
 }

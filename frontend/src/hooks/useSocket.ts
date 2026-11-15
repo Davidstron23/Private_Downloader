@@ -90,7 +90,14 @@ export function useSocket(): UseSocketReturn {
       fetch('/api/health')
         .then((res) => res.json())
         .then((data: ServerStatus) => setServerStatus(data))
-        .catch(() => setServerStatus({ status: 'error', dependencies: { ytdlp: false, ffmpeg: false }, formats: {}, message: 'Backend not reachable' }));
+        .catch(() =>
+          setServerStatus({
+            status: 'error',
+            dependencies: { ytdlp: false, ffmpeg: false },
+            formats: {},
+            message: 'Backend not reachable',
+          }),
+        );
     });
 
     socket.on('disconnect', () => {
@@ -107,13 +114,16 @@ export function useSocket(): UseSocketReturn {
       });
     });
 
-    socket.on('download:progress', ({ url, phase, percent, speed, eta, size }: DownloadProgressEvent) => {
-      setDownloads((prev) => {
-        const next = new Map(prev);
-        next.set(url, { ...next.get(url)!, url, phase, percent, speed, eta, size });
-        return next;
-      });
-    });
+    socket.on(
+      'download:progress',
+      ({ url, phase, percent, speed, eta, size }: DownloadProgressEvent) => {
+        setDownloads((prev) => {
+          const next = new Map(prev);
+          next.set(url, { ...next.get(url)!, url, phase, percent, speed, eta, size });
+          return next;
+        });
+      },
+    );
 
     socket.on('download:complete', ({ url, filename, title }: DownloadCompleteEvent) => {
       setDownloads((prev) => {

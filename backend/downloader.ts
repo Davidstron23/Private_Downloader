@@ -140,8 +140,12 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
       reject(new Error('Video info timed out after 15s'));
     }, 15000);
 
-    process.stdout.on('data', (data: Buffer) => { stdout += data.toString(); });
-    process.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+    process.stdout.on('data', (data: Buffer) => {
+      stdout += data.toString();
+    });
+    process.stderr.on('data', (data: Buffer) => {
+      stderr += data.toString();
+    });
 
     process.on('close', (code: number | null) => {
       clearTimeout(timeout);
@@ -170,7 +174,7 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
 export function downloadAudio(
   url: string,
   format: string = 'mp3',
-  onProgress: (progress: DownloadProgress) => void = () => {}
+  onProgress: (progress: DownloadProgress) => void = () => {},
 ): Promise<DownloadResult> {
   return new Promise((resolve, reject) => {
     const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
@@ -186,11 +190,14 @@ export function downloadAudio(
       ...baseArgs,
       '--no-warnings',
       '-x',
-      '--audio-format', formatConfig.extension,
-      '--audio-quality', '0',
+      '--audio-format',
+      formatConfig.extension,
+      '--audio-quality',
+      '0',
       '--newline',
       '--no-playlist',
-      '-o', outputTemplate,
+      '-o',
+      outputTemplate,
       url.trim(),
     ];
 
@@ -203,7 +210,7 @@ export function downloadAudio(
 
       for (const line of lines) {
         const progressMatch = line.match(
-          /\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/
+          /\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/,
         );
 
         if (progressMatch) {
@@ -232,7 +239,9 @@ export function downloadAudio(
       }
     });
 
-    ytdlp.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+    ytdlp.stderr.on('data', (data: Buffer) => {
+      stderr += data.toString();
+    });
 
     ytdlp.on('close', (code: number | null) => {
       if (code !== 0) {
@@ -245,7 +254,8 @@ export function downloadAudio(
       const expectedExt: string = format === 'ogg' ? '.ogg' : `.${format}`;
 
       if (!filepath || !fs.existsSync(filepath)) {
-        const files = fs.readdirSync(DOWNLOADS_DIR)
+        const files = fs
+          .readdirSync(DOWNLOADS_DIR)
           .filter((f: string) => {
             const ext = path.extname(f).toLowerCase();
             if (format === 'ogg') return ext === '.ogg' || ext === '.vorbis';
