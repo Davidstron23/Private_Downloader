@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { parseTextForUrls } from './utils/fileParser';
 import StatusBanner from './components/StatusBanner';
@@ -25,12 +25,14 @@ export default function App() {
     clearDownloads,
   } = useSocket();
 
-  useEffect(() => {
+  const [prevQueueDone, setPrevQueueDone] = useState<boolean>(queueDone);
+  if (queueDone !== prevQueueDone) {
+    setPrevQueueDone(queueDone);
     if (queueDone) {
       setIsDownloading(false);
       setLibraryRefresh((prev) => prev + 1);
     }
-  }, [queueDone]);
+  }
 
   const handleStartDownload = (): void => {
     const urls = parseTextForUrls(urlText);
