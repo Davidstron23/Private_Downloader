@@ -92,7 +92,8 @@ app.get('/api/files', (req: Request, res: Response) => {
 
     const audioExtensions = ['.mp3', '.ogg', '.opus', '.m4a', '.wav', '.flac'];
 
-    const files: FileInfo[] = fs.readdirSync(DOWNLOADS_DIR)
+    const files: FileInfo[] = fs
+      .readdirSync(DOWNLOADS_DIR)
       .filter((f: string) => audioExtensions.includes(path.extname(f).toLowerCase()))
       .map((f: string) => {
         const stats = fs.statSync(path.join(DOWNLOADS_DIR, f));
@@ -113,7 +114,9 @@ app.get('/api/files', (req: Request, res: Response) => {
 });
 
 app.get('/api/download/:filename', (req: Request, res: Response) => {
-  const filename = Array.isArray(req.params.filename) ? req.params.filename[0] : req.params.filename;
+  const filename = Array.isArray(req.params.filename)
+    ? req.params.filename[0]
+    : req.params.filename;
   const filepath = path.join(DOWNLOADS_DIR, filename);
 
   const resolvedPath = path.resolve(filepath);
@@ -130,7 +133,9 @@ app.get('/api/download/:filename', (req: Request, res: Response) => {
 });
 
 app.delete('/api/files/:filename', (req: Request, res: Response) => {
-  const filename = Array.isArray(req.params.filename) ? req.params.filename[0] : req.params.filename;
+  const filename = Array.isArray(req.params.filename)
+    ? req.params.filename[0]
+    : req.params.filename;
   const filepath = path.join(DOWNLOADS_DIR, filename);
 
   const resolvedPath = path.resolve(filepath);
@@ -258,7 +263,6 @@ io.on('connection', (socket: Socket) => {
           filename: result.filename,
           title: result.title,
         });
-
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
         socket.emit('download:error', {
