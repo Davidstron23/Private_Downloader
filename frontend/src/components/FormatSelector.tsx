@@ -4,6 +4,10 @@ import { FormatKind, defaultFormat, formatsOfKind, kindOf } from '../formats';
 interface FormatSelectorProps {
   format: string;
   onChange: (format: string) => void;
+  label?: string;
+  selectId?: string;
+  // Tipos que se pueden elegir; los demás se muestran deshabilitados.
+  allowedKinds?: FormatKind[];
 }
 
 const KINDS: { kind: FormatKind; label: string }[] = [
@@ -11,7 +15,13 @@ const KINDS: { kind: FormatKind; label: string }[] = [
   { kind: 'video', label: 'Vídeo' },
 ];
 
-export default function FormatSelector({ format, onChange }: FormatSelectorProps) {
+export default function FormatSelector({
+  format,
+  onChange,
+  label = 'Output Format',
+  selectId = 'output-format',
+  allowedKinds = ['audio', 'video'],
+}: FormatSelectorProps) {
   const activeKind = kindOf(format);
 
   const handleKindClick = (kind: FormatKind) => {
@@ -30,14 +40,18 @@ export default function FormatSelector({ format, onChange }: FormatSelectorProps
       <div role="group" aria-label="Tipo de descarga" className="grid grid-cols-2 gap-2">
         {KINDS.map(({ kind, label }) => {
           const active = kind === activeKind;
+          const disabled = !allowedKinds.includes(kind);
           return (
             <button
               key={kind}
               type="button"
               aria-pressed={active}
+              aria-disabled={disabled}
+              disabled={disabled}
               onClick={() => handleKindClick(kind)}
               className={`
-                rounded-lg px-4 py-2.5 text-sm font-medium shadow-sm transition-all cursor-pointer
+                rounded-lg px-4 py-2.5 text-sm font-medium shadow-sm transition-all
+                ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}
                 border-2 dark:border
                 focus:outline-none focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
                 ${
@@ -53,14 +67,14 @@ export default function FormatSelector({ format, onChange }: FormatSelectorProps
         })}
       </div>
       <label
-        htmlFor="output-format"
+        htmlFor={selectId}
         className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold"
       >
-        Output Format
+        {label}
       </label>
       <div className="relative">
         <select
-          id="output-format"
+          id={selectId}
           value={format}
           onChange={handleChange}
           className="

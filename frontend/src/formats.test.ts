@@ -1,5 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { formatsOfKind, kindOf, defaultFormat, fileKind, formatForKind } from './formats';
+import {
+  formatsOfKind,
+  kindOf,
+  defaultFormat,
+  fileKind,
+  formatForKind,
+  allowedKindsFor,
+} from './formats';
+
+describe('allowedKindsFor', () => {
+  it('un audio solo puede ir a audio', () => {
+    expect(allowedKindsFor('audio')).toEqual(['audio']);
+  });
+
+  it('un vídeo puede ir a audio o a vídeo', () => {
+    expect(allowedKindsFor('video')).toEqual(['audio', 'video']);
+  });
+
+  it('sin fichero se permiten los dos tipos', () => {
+    expect(allowedKindsFor(null)).toEqual(['audio', 'video']);
+  });
+});
 
 describe('formatsOfKind', () => {
   it('devuelve solo los formatos de audio cuando el tipo es audio', () => {
