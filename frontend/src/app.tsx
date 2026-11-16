@@ -5,6 +5,7 @@ import StatusBanner from './components/StatusBanner';
 import FormatSelector from './components/FormatSelector';
 import UrlInput from './components/UrlInput';
 import DownloadQueue from './components/DownloadQueue';
+import ConvertPanel from './components/ConvertPanel';
 import FileLibrary from './components/FileLibrary';
 import ThemeToggle from './components/ThemeToggle';
 import SectionTabs from './components/SectionTabs';
@@ -245,6 +246,12 @@ export default function App() {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {section === 'convert' && (
+            <div role="tabpanel" id="panel-convert" aria-labelledby="tab-convert">
+              <ConvertPanel onConverted={() => setLibraryRefresh((prev) => prev + 1)} />
             </div>
           )}
 

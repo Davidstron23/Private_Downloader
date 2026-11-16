@@ -1,7 +1,8 @@
-export type Section = 'download' | 'library';
+export type Section = 'download' | 'convert' | 'library';
 
 export const SECTIONS: { id: Section; label: string; hash: string }[] = [
   { id: 'download', label: 'Descargar', hash: '#descargar' },
+  { id: 'convert', label: 'Convertir', hash: '#convertir' },
   { id: 'library', label: 'Biblioteca', hash: '#biblioteca' },
 ];
 
