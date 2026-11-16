@@ -38,7 +38,7 @@ pnpm start
 
 `pnpm start` installs the dependencies and starts both parts. Then open <http://localhost:5173>.
 
-Downloaded files are saved in the `downloads/` folder at the root of the project.
+Audio files are saved in `downloads/Audio/` and videos in `downloads/Video/`, at the root of the project. Files from older versions are moved there automatically when the app starts.
 
 | Part     | Port | What it does                                     |
 | -------- | ---- | ------------------------------------------------ |
@@ -114,7 +114,7 @@ pnpm start
 
 `pnpm start` instala las dependencias y arranca las dos partes. Después abre <http://localhost:5173>.
 
-Los ficheros descargados se guardan en la carpeta `downloads/` de la raíz del proyecto.
+El audio se guarda en `downloads/Audio/` y los vídeos en `downloads/Video/`, en la raíz del proyecto. Los ficheros de versiones anteriores se mueven ahí automáticamente al arrancar la app.
 
 | Parte    | Puerto | Qué hace                                                  |
 | -------- | ------ | --------------------------------------------------------- |

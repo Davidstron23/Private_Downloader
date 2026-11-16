@@ -13,6 +13,7 @@ export interface DownloadItem {
   eta?: string;
   size?: string;
   filename?: string;
+  path?: string;
   error?: string;
 }
 
@@ -47,6 +48,7 @@ interface DownloadProgressEvent {
 interface DownloadCompleteEvent {
   url: string;
   filename: string;
+  path: string;
   title: string;
 }
 
@@ -125,10 +127,18 @@ export function useSocket(): UseSocketReturn {
       },
     );
 
-    socket.on('download:complete', ({ url, filename, title }: DownloadCompleteEvent) => {
+    socket.on('download:complete', ({ url, filename, path, title }: DownloadCompleteEvent) => {
       setDownloads((prev) => {
         const next = new Map(prev);
-        next.set(url, { ...next.get(url)!, url, phase: 'complete', percent: 100, filename, title });
+        next.set(url, {
+          ...next.get(url)!,
+          url,
+          phase: 'complete',
+          percent: 100,
+          filename,
+          path,
+          title,
+        });
         return next;
       });
     });
