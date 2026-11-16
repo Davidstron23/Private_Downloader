@@ -9,7 +9,17 @@ export interface FileInfo {
   createdAt: Date;
 }
 
-const LIBRARY_EXTENSIONS = ['.mp3', '.ogg', '.opus', '.m4a', '.wav', '.flac', '.mp4'];
+const LIBRARY_EXTENSIONS = [
+  '.mp3',
+  '.ogg',
+  '.opus',
+  '.m4a',
+  '.wav',
+  '.flac',
+  '.mp4',
+  '.webm',
+  '.mkv',
+];
 
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 Bytes';

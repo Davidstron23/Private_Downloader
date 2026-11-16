@@ -10,6 +10,7 @@ export interface FormatConfig {
   description: string;
   lossy: boolean;
   kind: 'audio' | 'video';
+  videoSelector?: string;
 }
 
 export interface VideoInfo {
@@ -94,6 +95,23 @@ export const SUPPORTED_FORMATS: Record<string, FormatConfig> = {
     description: 'Vídeo con imagen y sonido. Se reproduce en cualquier sitio.',
     lossy: true,
     kind: 'video',
+    videoSelector: 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
+  },
+  webm: {
+    label: 'WebM',
+    extension: 'webm',
+    description: 'Vídeo en el formato nativo de YouTube (VP9 + Opus).',
+    lossy: true,
+    kind: 'video',
+    videoSelector: 'bv*[ext=webm]+ba[ext=webm]/b[ext=webm]/bv*+ba/b',
+  },
+  mkv: {
+    label: 'MKV',
+    extension: 'mkv',
+    description: 'Vídeo con la mejor calidad disponible. Ideal para editar o archivar.',
+    lossy: true,
+    kind: 'video',
+    videoSelector: 'bv*+ba/b',
   },
 };
 
@@ -195,7 +213,7 @@ export function buildDownloadArgs(url: string, format: string): string[] {
     return [
       '--no-warnings',
       '-f',
-      'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
+      formatConfig.videoSelector ?? 'bv*+ba/b',
       '--merge-output-format',
       formatConfig.extension,
       ...common,

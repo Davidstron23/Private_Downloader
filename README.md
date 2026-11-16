@@ -13,7 +13,7 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 - Paste links one per line, or separated by commas or spaces.
 - Load a `.csv`, `.xlsx` or `.xls` file and the YouTube links in it are extracted automatically.
 - Audio formats: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC and WAV.
-- Full videos, with picture and sound, as MP4.
+- Full videos, with picture and sound, as MP4, WebM or MKV.
 - Live progress for each download, and a cancel button for the queue.
 - A library with the downloaded files, which you can download again from the browser or delete.
 - Supported links: `youtube.com/watch`, `youtu.be`, Shorts and YouTube Music.
@@ -88,7 +88,7 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 - Pegar enlaces uno por línea, o separados por comas o espacios.
 - Cargar un `.csv`, `.xlsx` o `.xls` y sacar de él los enlaces de YouTube automáticamente.
 - Formatos de audio: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC y WAV.
-- Vídeos completos, con imagen y sonido, en MP4.
+- Vídeos completos, con imagen y sonido, en MP4, WebM o MKV.
 - Progreso en directo de cada descarga y botón para cancelar la cola.
 - Una biblioteca con los ficheros descargados, que puedes volver a bajar desde el navegador o borrar.
 - Enlaces admitidos: `youtube.com/watch`, `youtu.be`, Shorts y YouTube Music.
