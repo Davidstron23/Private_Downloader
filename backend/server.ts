@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import http from 'http';
 import { Server, Socket } from 'socket.io';
 import cors from 'cors';
@@ -6,6 +6,7 @@ import multer, { FileFilterCallback } from 'multer';
 import * as XLSX from 'xlsx';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 
 import {
   downloadAudio,
@@ -16,6 +17,13 @@ import {
   DOWNLOADS_DIR,
   DownloadProgress,
 } from './downloader';
+import {
+  CONVERT_FORMATS,
+  convertAudio,
+  conversionOutputName,
+  isConvertibleAudio,
+  isSameFormat,
+} from './converter';
 import {
   LIBRARY_EXTENSIONS,
   listLibraryFiles,
@@ -45,6 +53,16 @@ const io = new Server(server, {
 app.use(cors());
 app.use(express.json());
 
+// Error de validación con el código HTTP que debe recibir el cliente.
+class HttpError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -54,10 +72,30 @@ const upload = multer({
     if (allowedExtensions.includes(ext)) {
       cb(null, true);
     } else {
-      cb(new Error('Only CSV and Excel files are allowed'));
+      cb(new HttpError(400, 'Only CSV and Excel files are allowed'));
     }
   },
 });
+
+const TEMP_UPLOAD_DIR = path.join(os.tmpdir(), 'private-downloader');
+fs.mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
+
+const convertUpload = multer({
+  storage: multer.diskStorage({ destination: TEMP_UPLOAD_DIR }),
+  limits: { fileSize: 500 * 1024 * 1024 },
+  fileFilter: (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
+    if (isConvertibleAudio(fixFilename(file.originalname))) {
+      cb(null, true);
+    } else {
+      cb(new HttpError(400, 'Solo se pueden convertir ficheros de audio'));
+    }
+  },
+});
+
+// multer 2 entrega el nombre original decodificado como latin1.
+function fixFilename(name: string): string {
+  return Buffer.from(name, 'latin1').toString('utf8');
+}
 
 const PORT: number = parseInt(process.env.PORT || '3007', 10);
 
@@ -172,6 +210,56 @@ app.post('/api/upload', upload.single('file'), (req: Request, res: Response) => 
   }
 });
 
+app.post('/api/convert', convertUpload.single('file'), async (req: Request, res: Response) => {
+  const file = req.file;
+  if (!file) {
+    return res.status(400).json({ error: 'No se ha enviado ningún fichero' });
+  }
+
+  try {
+    const format = req.body?.format;
+    if (typeof format !== 'string' || !CONVERT_FORMATS.includes(format)) {
+      return res.status(400).json({ error: 'Formato de destino no válido' });
+    }
+
+    const originalName = fixFilename(file.originalname);
+    if (isSameFormat(originalName, format)) {
+      return res.status(400).json({ error: 'El fichero ya está en ese formato' });
+    }
+
+    const outDir = path.join(DOWNLOADS_DIR, 'Converted', 'Audio');
+    fs.mkdirSync(outDir, { recursive: true });
+    const filename = conversionOutputName(originalName, format, outDir);
+
+    try {
+      await convertAudio(file.path, path.join(outDir, filename), format);
+    } catch (err) {
+      console.error('Conversion failed:', err);
+      return res.status(422).json({ error: 'No se pudo convertir el fichero' });
+    }
+
+    res.json({ filename, path: `Converted/Audio/${filename}` });
+  } finally {
+    fs.rm(file.path, { force: true }, () => {});
+  }
+});
+
+// Errores de multer y de los filtros: JSON en vez de la traza HTML de Express.
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) return next(err);
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'El fichero es demasiado grande' });
+    }
+    return res.status(400).json({ error: 'Fichero no válido' });
+  }
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ error: err.message });
+  }
+  console.error('Unhandled error:', err);
+  res.status(500).json({ error: 'Error interno' });
+});
+
 // ---- Socket.IO ----
 
 io.on('connection', (socket: Socket) => {
@@ -282,6 +370,7 @@ process.on('unhandledRejection', (reason) => {
 
 fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
 fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
+fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
 const migrated = migrateRootFiles(DOWNLOADS_DIR);
 if (migrated > 0) {
   console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);

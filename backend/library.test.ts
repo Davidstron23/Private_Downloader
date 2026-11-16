@@ -62,6 +62,28 @@ describe('listLibraryFiles', () => {
     expect(audio?.kind).toBe('audio');
     expect(video?.path).toBe('Video/y.mp4');
     expect(video?.kind).toBe('video');
+    expect(audio?.source).toBe('download');
+    expect(video?.source).toBe('download');
+  });
+
+  it('lista también las conversiones con su origen', () => {
+    write(dir, 'Converted/Audio/x.mp3');
+    write(dir, 'Converted/Video/y.mp4');
+
+    const files = listLibraryFiles(dir);
+
+    const audio = files.find((f) => f.filename === 'x.mp3');
+    const video = files.find((f) => f.filename === 'y.mp4');
+    expect(audio).toMatchObject({
+      path: 'Converted/Audio/x.mp3',
+      kind: 'audio',
+      source: 'conversion',
+    });
+    expect(video).toMatchObject({
+      path: 'Converted/Video/y.mp4',
+      kind: 'video',
+      source: 'conversion',
+    });
   });
 
   it('ordena los ficheros de los más nuevos a los más antiguos entre carpetas', () => {
