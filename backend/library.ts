@@ -10,6 +10,7 @@ export interface FileInfo {
   createdAt: Date;
   path: string;
   kind: 'audio' | 'video';
+  source: 'download' | 'conversion';
 }
 
 export const LIBRARY_EXTENSIONS = [
@@ -32,15 +33,21 @@ export function formatBytes(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-const KIND_FOLDERS: { folder: string; kind: 'audio' | 'video' }[] = [
-  { folder: 'Audio', kind: 'audio' },
-  { folder: 'Video', kind: 'video' },
+const KIND_FOLDERS: {
+  folder: string;
+  kind: 'audio' | 'video';
+  source: 'download' | 'conversion';
+}[] = [
+  { folder: 'Audio', kind: 'audio', source: 'download' },
+  { folder: 'Video', kind: 'video', source: 'download' },
+  { folder: 'Converted/Audio', kind: 'audio', source: 'conversion' },
+  { folder: 'Converted/Video', kind: 'video', source: 'conversion' },
 ];
 
 export function listLibraryFiles(dir: string): FileInfo[] {
   const files: FileInfo[] = [];
 
-  for (const { folder, kind } of KIND_FOLDERS) {
+  for (const { folder, kind, source } of KIND_FOLDERS) {
     const folderPath = path.join(dir, folder);
     if (!fs.existsSync(folderPath)) continue;
 
@@ -55,6 +62,7 @@ export function listLibraryFiles(dir: string): FileInfo[] {
         createdAt: stats.birthtime,
         path: `${folder}/${f}`,
         kind,
+        source,
       });
     }
   }
