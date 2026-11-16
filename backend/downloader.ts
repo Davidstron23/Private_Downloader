@@ -1,6 +1,7 @@
 import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import { cleanTitle, stripYoutubeId, uniqueFilename } from './filename';
 
 // ---- Types ----
 
@@ -330,13 +331,21 @@ export function downloadAudio(
         return;
       }
 
+      const ext: string = path.extname(filepath);
+      const currentName: string = path.basename(filepath);
+      const title: string = cleanTitle(stripYoutubeId(path.basename(filepath, ext)));
+
+      if (title + ext !== currentName) {
+        const dir: string = path.dirname(filepath);
+        const newName: string = uniqueFilename(dir, title, ext);
+        const newPath: string = path.join(dir, newName);
+        fs.renameSync(filepath, newPath);
+        filepath = newPath;
+      }
+
       const filename: string = path.basename(filepath);
       onProgress({ phase: 'complete', percent: 100, filename });
-      resolve({
-        filename,
-        filepath,
-        title: filename.replace(/\.[^.]+$/, ''),
-      });
+      resolve({ filename, filepath, title });
     });
 
     ytdlp.on('error', (err: NodeJS.ErrnoException) => {
