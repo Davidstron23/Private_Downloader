@@ -5,7 +5,8 @@ import path from 'path';
 import {
   buildConvertArgs,
   conversionOutputName,
-  isConvertibleAudio,
+  formatKind,
+  inputKind,
   isSameFormat,
 } from './converter';
 
@@ -44,14 +45,56 @@ describe('buildConvertArgs (códecs)', () => {
   });
 });
 
-describe('isConvertibleAudio', () => {
-  it('acepta los audios conocidos sin importar mayúsculas y rechaza el resto', () => {
+describe('buildConvertArgs (vídeo)', () => {
+  it('mp4 usa x264 y aac con faststart y sin -vn', () => {
+    const args = buildConvertArgs('in.mkv', 'out.mp4', 'mp4');
+    expect(args).not.toContain('-vn');
+    expect(args).toContain('libx264');
+    expect(args).toContain('aac');
+    expect(args).toContain('+faststart');
+    expect(args.slice(0, 3)).toEqual(['-n', '-i', 'in.mkv']);
+    expect(args[args.length - 1]).toBe('out.mp4');
+  });
+
+  it('webm usa VP9 y opus', () => {
+    const args = buildConvertArgs('in.mp4', 'out.webm', 'webm');
+    expect(args).not.toContain('-vn');
+    expect(args).toContain('libvpx-vp9');
+    expect(args).toContain('libopus');
+  });
+
+  it('mkv copia los flujos sin recodificar', () => {
+    const args = buildConvertArgs('in.mp4', 'out.mkv', 'mkv');
+    expect(args).not.toContain('-vn');
+    expect(args.slice(args.indexOf('-c'), args.indexOf('-c') + 2)).toEqual(['-c', 'copy']);
+  });
+});
+
+describe('inputKind', () => {
+  it('distingue audio y vídeo sin importar mayúsculas', () => {
     for (const name of ['a.mp3', 'a.WAV', 'a.flac', 'a.m4a', 'a.ogg', 'a.opus', 'a.aac', 'a.Wma']) {
-      expect(isConvertibleAudio(name), name).toBe(true);
+      expect(inputKind(name), name).toBe('audio');
     }
-    for (const name of ['a.txt', 'a.exe', 'a.mp4', 'mp3']) {
-      expect(isConvertibleAudio(name), name).toBe(false);
+    for (const name of ['a.mp4', 'a.WEBM', 'a.mkv', 'a.mov', 'a.avi', 'a.m4v', 'a.wmv', 'a.Flv']) {
+      expect(inputKind(name), name).toBe('video');
     }
+  });
+
+  it('devuelve null para lo demás', () => {
+    for (const name of ['a.txt', 'a.exe', 'mp3', 'mp4']) {
+      expect(inputKind(name), name).toBeNull();
+    }
+  });
+});
+
+describe('formatKind', () => {
+  it('clasifica los formatos de salida', () => {
+    expect(formatKind('mp3')).toBe('audio');
+    expect(formatKind('wav')).toBe('audio');
+    expect(formatKind('mp4')).toBe('video');
+    expect(formatKind('webm')).toBe('video');
+    expect(formatKind('mkv')).toBe('video');
+    expect(formatKind('xyz')).toBeUndefined();
   });
 });
 
@@ -76,6 +119,12 @@ describe('conversionOutputName', () => {
   it('usa .ogg para el formato ogg', () => {
     expect(conversionOutputName('a.mp3', 'ogg', dir)).toBe('a.ogg');
   });
+
+  it('funciona con formatos de vídeo', () => {
+    expect(conversionOutputName('Clip.mov', 'mp4', dir)).toBe('Clip.mp4');
+    fs.writeFileSync(path.join(dir, 'Clip.mp4'), 'x');
+    expect(conversionOutputName('Clip.mov', 'mp4', dir)).toBe('Clip (2).mp4');
+  });
 });
 
 describe('isSameFormat', () => {
@@ -83,5 +132,7 @@ describe('isSameFormat', () => {
     expect(isSameFormat('a.MP3', 'mp3')).toBe(true);
     expect(isSameFormat('a.ogg', 'ogg')).toBe(true);
     expect(isSameFormat('a.wav', 'mp3')).toBe(false);
+    expect(isSameFormat('a.MP4', 'mp4')).toBe(true);
+    expect(isSameFormat('a.mkv', 'mp4')).toBe(false);
   });
 });

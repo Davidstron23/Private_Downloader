@@ -1,7 +1,6 @@
 import { useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { formatsOfKind } from '../formats';
-
-const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus', '.aac', '.wma'];
+import { CONVERTIBLE_EXTENSIONS, fileKind, formatForKind, formatsOfKind } from '../formats';
+import type { FormatKind } from '../formats';
 
 interface ConvertPanelProps {
   onConverted: () => void;
@@ -29,14 +28,15 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   const chooseFile = (chosen: File | undefined): void => {
     if (!chosen) return;
     setResult(null);
-    const ext = chosen.name.slice(chosen.name.lastIndexOf('.')).toLowerCase();
-    if (!AUDIO_EXTENSIONS.includes(ext)) {
+    const kind = fileKind(chosen.name);
+    if (kind === null) {
       setFile(null);
-      setError('Solo se pueden convertir ficheros de audio');
+      setError('Solo se pueden convertir ficheros de audio o vídeo');
       return;
     }
     setError(null);
     setFile(chosen);
+    setFormat((current) => formatForKind(current, kind));
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>): void => {
@@ -76,6 +76,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     }
   };
 
+  const kind: FormatKind = file ? (fileKind(file.name) ?? 'audio') : 'audio';
   const canConvert = file !== null && !isConverting;
 
   return (
@@ -116,16 +117,18 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
           <p
             className={`text-sm font-medium ${isDragOver ? 'text-accent-700 dark:text-accent-400' : 'text-slate-700 dark:text-zinc-400'}`}
           >
-            {isDragOver ? 'Suelta el fichero aquí' : 'Arrastra un audio o haz clic para elegirlo'}
+            {isDragOver
+              ? 'Suelta el fichero aquí'
+              : 'Arrastra un audio o un vídeo, o haz clic para elegirlo'}
           </p>
           <p className="text-xs text-slate-600 dark:text-zinc-600 mt-1">
-            {AUDIO_EXTENSIONS.join(', ')}
+            {CONVERTIBLE_EXTENSIONS.join(', ')}
           </p>
         </div>
         <input
           ref={fileInputRef}
           type="file"
-          accept={AUDIO_EXTENSIONS.join(',')}
+          accept={CONVERTIBLE_EXTENSIONS.join(',')}
           onChange={handleFileSelect}
           className="hidden"
         />
@@ -156,7 +159,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
             focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
           "
         >
-          {formatsOfKind('audio').map((f) => (
+          {formatsOfKind(kind).map((f) => (
             <option key={f.value} value={f.value}>
               {f.label}
             </option>
