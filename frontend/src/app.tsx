@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { parseTextForUrls } from './utils/fileParser';
 import StatusBanner from './components/StatusBanner';
@@ -7,12 +7,27 @@ import UrlInput from './components/UrlInput';
 import DownloadQueue from './components/DownloadQueue';
 import FileLibrary from './components/FileLibrary';
 import ThemeToggle from './components/ThemeToggle';
+import SectionTabs from './components/SectionTabs';
+import { SECTIONS, Section, sectionFromHash } from './sections';
 
 export default function App() {
   const [urlText, setUrlText] = useState<string>('');
   const [format, setFormat] = useState<string>('mp3');
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [libraryRefresh, setLibraryRefresh] = useState<number>(0);
+  const [section, setSection] = useState<Section>(() => sectionFromHash(window.location.hash));
+
+  useEffect(() => {
+    const onHashChange = (): void => setSection(sectionFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleSectionChange = (next: Section): void => {
+    const target = SECTIONS.find((s) => s.id === next);
+    if (target) window.location.hash = target.hash;
+    setSection(next);
+  };
 
   const {
     isConnected,
@@ -105,110 +120,139 @@ export default function App() {
           <StatusBanner isConnected={isConnected} serverStatus={serverStatus} />
         </div>
 
-        <div className="space-y-5 mb-8">
-          <FormatSelector format={format} onChange={setFormat} />
+        <SectionTabs active={section} onChange={handleSectionChange} />
 
-          <UrlInput urlText={urlText} onUrlTextChange={setUrlText} />
+        <div className="pt-6">
+          {section === 'download' && (
+            <div role="tabpanel" id="panel-download" aria-labelledby="tab-download">
+              <div className="space-y-5 mb-8">
+                <FormatSelector format={format} onChange={setFormat} />
 
-          <div className="flex items-center gap-3">
-            {!isDownloading ? (
-              <button
-                onClick={handleStartDownload}
-                disabled={!canStart}
-                className={`
-                  flex-1 sm:flex-none
-                  flex items-center justify-center gap-2
-                  px-6 py-3 rounded-lg
-                  font-display font-bold text-sm uppercase tracking-wider
-                  transition-all duration-300
-                  ${
-                    canStart
-                      ? 'bg-accent-500 dark:bg-accent-500 text-white hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
-                      : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
-                  }
-                `}
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2.5}
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                  />
-                </svg>
-                Download {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
-              </button>
-            ) : (
-              <button
-                onClick={handleCancel}
-                className="
-                  flex-1 sm:flex-none
-                  flex items-center justify-center gap-2
-                  px-6 py-3 rounded-lg
-                  bg-red-100 dark:bg-danger/10
-                  border-2 border-red-500 dark:border-danger/30
-                  text-red-700 dark:text-danger
-                  font-display font-bold text-sm uppercase tracking-wider
-                  hover:bg-red-200 dark:hover:bg-danger/20
-                  transition-all duration-300
+                <UrlInput urlText={urlText} onUrlTextChange={setUrlText} />
+
+                <div className="flex items-center gap-3">
+                  {!isDownloading ? (
+                    <button
+                      onClick={handleStartDownload}
+                      disabled={!canStart}
+                      className={`
+                    flex-1 sm:flex-none
+                    flex items-center justify-center gap-2
+                    px-6 py-3 rounded-lg
+                    font-display font-bold text-sm uppercase tracking-wider
+                    transition-all duration-300
+                    ${
+                      canStart
+                        ? 'bg-accent-500 dark:bg-accent-500 text-white hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
+                        : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
+                    }
+                  `}
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2.5}
+                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                        />
+                      </svg>
+                      Download {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleCancel}
+                      className="
+                    flex-1 sm:flex-none
+                    flex items-center justify-center gap-2
+                    px-6 py-3 rounded-lg
+                    bg-red-100 dark:bg-danger/10
+                    border-2 border-red-500 dark:border-danger/30
+                    text-red-700 dark:text-danger
+                    font-display font-bold text-sm uppercase tracking-wider
+                    hover:bg-red-200 dark:hover:bg-danger/20
+                    transition-all duration-300
+                  "
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2.5}
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
+                      Cancel
+                    </button>
+                  )}
+
+                  {urlText.trim() && !isDownloading && (
+                    <button
+                      onClick={() => setUrlText('')}
+                      className="
+                    p-3 rounded-lg
+                    bg-surface-light-200 dark:bg-surface-800
+                    border-2 border-surface-light-500 dark:border-surface-700
+                    text-slate-700 dark:text-zinc-500
+                    hover:text-slate-900 dark:hover:text-zinc-300
+                    hover:border-slate-700 dark:hover:border-surface-600
+                    transition-all duration-200
+                  "
+                      title="Clear URLs"
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                        />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mb-8">
+                <DownloadQueue
+                  downloads={downloads}
+                  queueStatus={queueStatus}
+                  queueDone={queueDone}
+                />
+                {queueDone && downloads.size > 0 && (
+                  <button
+                    onClick={clearDownloads}
+                    className="
+                  mt-3 text-xs font-display text-slate-600 dark:text-zinc-600
+                  hover:text-slate-900 dark:hover:text-zinc-400 transition-colors
                 "
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2.5}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-                Cancel
-              </button>
-            )}
-
-            {urlText.trim() && !isDownloading && (
-              <button
-                onClick={() => setUrlText('')}
-                className="
-                  p-3 rounded-lg
-                  bg-surface-light-200 dark:bg-surface-800
-                  border-2 border-surface-light-500 dark:border-surface-700
-                  text-slate-700 dark:text-zinc-500
-                  hover:text-slate-900 dark:hover:text-zinc-300
-                  hover:border-slate-700 dark:hover:border-surface-600
-                  transition-all duration-200
-                "
-                title="Clear URLs"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mb-8">
-          <DownloadQueue downloads={downloads} queueStatus={queueStatus} queueDone={queueDone} />
-          {queueDone && downloads.size > 0 && (
-            <button
-              onClick={clearDownloads}
-              className="
-                mt-3 text-xs font-display text-slate-600 dark:text-zinc-600
-                hover:text-slate-900 dark:hover:text-zinc-400 transition-colors
-              "
-            >
-              Clear queue
-            </button>
+                  >
+                    Clear queue
+                  </button>
+                )}
+              </div>
+            </div>
           )}
-        </div>
 
-        <div className="border-t-2 border-surface-light-300 dark:border-surface-800 pt-6">
-          <FileLibrary refreshTrigger={libraryRefresh} />
+          {section === 'library' && (
+            <div role="tabpanel" id="panel-library" aria-labelledby="tab-library">
+              <FileLibrary refreshTrigger={libraryRefresh} />
+            </div>
+          )}
         </div>
 
         <footer className="mt-12 pt-6 border-t-2 border-surface-light-300 dark:border-surface-900 text-center">
