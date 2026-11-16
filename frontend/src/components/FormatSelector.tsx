@@ -20,6 +20,8 @@ const FORMATS: FormatOption[] = [
   { value: 'flac', label: 'FLAC', desc: 'Sin pérdida, archivos grandes', tag: 'Lossless' },
   { value: 'wav', label: 'WAV', desc: 'Sin comprimir, máxima calidad', tag: 'Lossless' },
   { value: 'mp4', label: 'MP4 (vídeo)', desc: 'Vídeo con imagen y sonido', tag: 'Video' },
+  { value: 'webm', label: 'WebM (vídeo)', desc: 'Formato nativo de YouTube', tag: 'Video' },
+  { value: 'mkv', label: 'MKV (vídeo)', desc: 'Máxima calidad, ideal para editar', tag: 'Video' },
 ];
 
 export default function FormatSelector({ format, onChange }: FormatSelectorProps) {
