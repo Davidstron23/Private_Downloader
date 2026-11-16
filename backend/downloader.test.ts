@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildDownloadArgs, isValidYouTubeUrl } from './downloader';
+import path from 'path';
+import { buildDownloadArgs, isValidYouTubeUrl, DOWNLOADS_DIR } from './downloader';
 
 describe('isValidYouTubeUrl', () => {
   it('acepta enlaces watch, youtu.be, shorts y music', () => {
@@ -66,6 +67,22 @@ describe('buildDownloadArgs', () => {
     expect(args).not.toContain('-x');
     expect(args[args.indexOf('-f') + 1]).toBe('bv*+ba/b');
     expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mkv');
+  });
+
+  it('guarda los formatos de audio en la carpeta Audio', () => {
+    const args = buildDownloadArgs(url, 'mp3');
+
+    const template = args[args.indexOf('-o') + 1];
+    expect(path.dirname(template)).toBe(path.join(DOWNLOADS_DIR, 'Audio'));
+  });
+
+  it('guarda los formatos de vídeo en la carpeta Video', () => {
+    for (const format of ['mp4', 'webm', 'mkv']) {
+      const args = buildDownloadArgs(url, format);
+
+      const template = args[args.indexOf('-o') + 1];
+      expect(path.dirname(template), format).toBe(path.join(DOWNLOADS_DIR, 'Video'));
+    }
   });
 
   it('sigue pidiendo solo el audio para los formatos de audio', () => {

@@ -108,10 +108,10 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
         </div>
       )}
 
-      {data.phase === 'complete' && data.filename && (
+      {data.phase === 'complete' && data.filename && data.path && (
         <div className="flex items-center gap-2 mt-2">
           <a
-            href={`/api/download/${encodeURIComponent(data.filename)}`}
+            href={`/api/download?path=${encodeURIComponent(data.path)}`}
             download
             className="
               inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md

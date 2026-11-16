@@ -16,7 +16,12 @@ import {
   DOWNLOADS_DIR,
   DownloadProgress,
 } from './downloader';
-import { listLibraryFiles } from './library';
+import {
+  LIBRARY_EXTENSIONS,
+  listLibraryFiles,
+  migrateRootFiles,
+  resolveLibraryPath,
+} from './library';
 
 // ---- Types ----
 
@@ -91,40 +96,38 @@ app.get('/api/files', (req: Request, res: Response) => {
   }
 });
 
-app.get('/api/download/:filename', (req: Request, res: Response) => {
-  const filename = Array.isArray(req.params.filename)
-    ? req.params.filename[0]
-    : req.params.filename;
-  const filepath = path.join(DOWNLOADS_DIR, filename);
+// Valida el parámetro `path` y devuelve la ruta absoluta, o responde con el error y devuelve null.
+function resolveRequestedFile(req: Request, res: Response): string | null {
+  const relPath = req.query.path;
+  if (typeof relPath !== 'string' || !relPath) {
+    res.status(400).json({ error: 'Missing path' });
+    return null;
+  }
 
-  const resolvedPath = path.resolve(filepath);
-  const resolvedDownloads = path.resolve(DOWNLOADS_DIR);
-  if (!resolvedPath.startsWith(resolvedDownloads)) {
-    return res.status(403).json({ error: 'Access denied' });
+  const filepath = resolveLibraryPath(DOWNLOADS_DIR, relPath);
+  if (!filepath || !LIBRARY_EXTENSIONS.includes(path.extname(filepath).toLowerCase())) {
+    res.status(403).json({ error: 'Access denied' });
+    return null;
   }
 
   if (!fs.existsSync(filepath)) {
-    return res.status(404).json({ error: 'File not found' });
+    res.status(404).json({ error: 'File not found' });
+    return null;
   }
+
+  return filepath;
+}
+
+app.get('/api/download', (req: Request, res: Response) => {
+  const filepath = resolveRequestedFile(req, res);
+  if (!filepath) return;
 
   res.download(filepath);
 });
 
-app.delete('/api/files/:filename', (req: Request, res: Response) => {
-  const filename = Array.isArray(req.params.filename)
-    ? req.params.filename[0]
-    : req.params.filename;
-  const filepath = path.join(DOWNLOADS_DIR, filename);
-
-  const resolvedPath = path.resolve(filepath);
-  const resolvedDownloads = path.resolve(DOWNLOADS_DIR);
-  if (!resolvedPath.startsWith(resolvedDownloads)) {
-    return res.status(403).json({ error: 'Access denied' });
-  }
-
-  if (!fs.existsSync(filepath)) {
-    return res.status(404).json({ error: 'File not found' });
-  }
+app.delete('/api/files', (req: Request, res: Response) => {
+  const filepath = resolveRequestedFile(req, res);
+  if (!filepath) return;
 
   try {
     fs.unlinkSync(filepath);
@@ -239,6 +242,7 @@ io.on('connection', (socket: Socket) => {
         socket.emit('download:complete', {
           url,
           filename: result.filename,
+          path: result.path,
           title: result.title,
         });
       } catch (err) {
@@ -275,6 +279,13 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled rejection:', reason);
 });
+
+fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
+fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
+const migrated = migrateRootFiles(DOWNLOADS_DIR);
+if (migrated > 0) {
+  console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
+}
 
 server.listen(PORT, () => {
   console.log('');
