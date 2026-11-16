@@ -54,6 +54,28 @@ export function formatKind(format: string): MediaKind | undefined {
   return undefined;
 }
 
+// De un vídeo se puede extraer el audio, pero un audio no se convierte en vídeo.
+export function canConvert(input: MediaKind, output: MediaKind): boolean {
+  return !(input === 'audio' && output === 'video');
+}
+
+// Subcarpeta de descargas según el tipo del formato de salida.
+export function outputSubdir(format: string): string {
+  return formatKind(format) === 'audio' ? 'Converted/Audio' : 'Converted/Video';
+}
+
+// ffmpeg no produce salida cuando el vídeo no tiene pista de audio y se pide solo audio.
+export function isMissingAudioError(stderr: string): boolean {
+  return /does not contain any stream/i.test(stderr);
+}
+
+export class MissingAudioError extends Error {
+  constructor() {
+    super('El vídeo no tiene pista de audio');
+    this.name = 'MissingAudioError';
+  }
+}
+
 // -vn (solo en salidas de audio) descarta vídeo y carátulas; -n nunca sobrescribe.
 export function buildConvertArgs(input: string, output: string, format: string): string[] {
   const noVideo = formatKind(format) === 'audio' ? ['-vn'] : [];
@@ -109,6 +131,7 @@ export function convertFile(input: string, output: string, format: string): Prom
       if (code === 0) return resolve();
       console.error(`ffmpeg terminó con código ${code}:
 ${stderr}`);
+      if (isMissingAudioError(stderr)) return reject(new MissingAudioError());
       reject(new Error('No se pudo convertir el fichero'));
     });
   });

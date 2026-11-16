@@ -77,6 +77,12 @@ export function fileKind(filename: string): FormatKind | null {
   return null;
 }
 
+// Tipos de salida posibles según el fichero: un audio no puede pasar a vídeo,
+// pero de un vídeo se puede extraer el audio.
+export function allowedKindsFor(kind: FormatKind | null): FormatKind[] {
+  return kind === 'audio' ? ['audio'] : ['audio', 'video'];
+}
+
 // Si el formato elegido no es del tipo del fichero, vuelve al formato por defecto del tipo.
 export function formatForKind(format: string, kind: FormatKind): string {
   return kindOf(format) === kind ? format : defaultFormat(kind);
