@@ -1,41 +1,66 @@
 import { ChangeEvent } from 'react';
-
-interface FormatOption {
-  value: string;
-  label: string;
-  desc: string;
-  tag: string | null;
-}
+import { FormatKind, defaultFormat, formatsOfKind, kindOf } from '../formats';
 
 interface FormatSelectorProps {
   format: string;
   onChange: (format: string) => void;
 }
 
-const FORMATS: FormatOption[] = [
-  { value: 'mp3', label: 'MP3', desc: 'Universal, funciona en todo', tag: 'Recommended' },
-  { value: 'ogg', label: 'OGG Vorbis', desc: 'Popular en videojuegos y mods', tag: 'For mods' },
-  { value: 'opus', label: 'Opus', desc: 'Moderno, mejor calidad/tamaño', tag: null },
-  { value: 'm4a', label: 'M4A (AAC)', desc: 'Formato Apple/iTunes', tag: null },
-  { value: 'flac', label: 'FLAC', desc: 'Sin pérdida, archivos grandes', tag: 'Lossless' },
-  { value: 'wav', label: 'WAV', desc: 'Sin comprimir, máxima calidad', tag: 'Lossless' },
-  { value: 'mp4', label: 'MP4 (vídeo)', desc: 'Vídeo con imagen y sonido', tag: 'Video' },
-  { value: 'webm', label: 'WebM (vídeo)', desc: 'Formato nativo de YouTube', tag: 'Video' },
-  { value: 'mkv', label: 'MKV (vídeo)', desc: 'Máxima calidad, ideal para editar', tag: 'Video' },
+const KINDS: { kind: FormatKind; label: string }[] = [
+  { kind: 'audio', label: 'Audio' },
+  { kind: 'video', label: 'Vídeo' },
 ];
 
 export default function FormatSelector({ format, onChange }: FormatSelectorProps) {
+  const activeKind = kindOf(format);
+
+  const handleKindClick = (kind: FormatKind) => {
+    if (kind !== activeKind) onChange(defaultFormat(kind));
+  };
+
   const handleChange = (e: ChangeEvent<HTMLSelectElement>) => {
     onChange(e.target.value);
   };
 
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
+      <span className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
+        Tipo
+      </span>
+      <div role="group" aria-label="Tipo de descarga" className="grid grid-cols-2 gap-2">
+        {KINDS.map(({ kind, label }) => {
+          const active = kind === activeKind;
+          return (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={active}
+              onClick={() => handleKindClick(kind)}
+              className={`
+                rounded-lg px-4 py-2.5 text-sm font-medium shadow-sm transition-all cursor-pointer
+                border-2 dark:border
+                focus:outline-none focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
+                ${
+                  active
+                    ? 'bg-accent-600 dark:bg-accent-500 border-accent-600 dark:border-accent-500 text-slate-950'
+                    : 'bg-white dark:bg-surface-800 border-surface-light-500 dark:border-surface-700 text-slate-900 dark:text-zinc-200'
+                }
+              `}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <label
+        htmlFor="output-format"
+        className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold"
+      >
         Output Format
       </label>
       <div className="relative">
         <select
+          id="output-format"
           value={format}
           onChange={handleChange}
           className="
@@ -51,7 +76,7 @@ export default function FormatSelector({ format, onChange }: FormatSelectorProps
             shadow-sm
           "
         >
-          {FORMATS.map((f) => (
+          {formatsOfKind(activeKind).map((f) => (
             <option key={f.value} value={f.value}>
               {f.label} — {f.desc} {f.tag ? `[${f.tag}]` : ''}
             </option>
