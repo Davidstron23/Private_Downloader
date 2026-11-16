@@ -61,3 +61,23 @@ export function kindOf(format: string): FormatKind {
 export function defaultFormat(kind: FormatKind): string {
   return formatsOfKind(kind)[0].value;
 }
+
+const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus', '.aac', '.wma'];
+const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv', '.mov', '.avi', '.m4v', '.wmv', '.flv'];
+
+export const CONVERTIBLE_EXTENSIONS = [...AUDIO_EXTENSIONS, ...VIDEO_EXTENSIONS];
+
+// Tipo de un fichero a convertir según su extensión; null si no se puede convertir.
+export function fileKind(filename: string): FormatKind | null {
+  const dot = filename.lastIndexOf('.');
+  if (dot === -1) return null;
+  const ext = filename.slice(dot).toLowerCase();
+  if (AUDIO_EXTENSIONS.includes(ext)) return 'audio';
+  if (VIDEO_EXTENSIONS.includes(ext)) return 'video';
+  return null;
+}
+
+// Si el formato elegido no es del tipo del fichero, vuelve al formato por defecto del tipo.
+export function formatForKind(format: string, kind: FormatKind): string {
+  return kindOf(format) === kind ? format : defaultFormat(kind);
+}

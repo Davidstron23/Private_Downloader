@@ -19,9 +19,10 @@ import {
 } from './downloader';
 import {
   CONVERT_FORMATS,
-  convertAudio,
+  convertFile,
   conversionOutputName,
-  isConvertibleAudio,
+  formatKind,
+  inputKind,
   isSameFormat,
 } from './converter';
 import {
@@ -82,12 +83,12 @@ fs.mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
 
 const convertUpload = multer({
   storage: multer.diskStorage({ destination: TEMP_UPLOAD_DIR }),
-  limits: { fileSize: 500 * 1024 * 1024 },
+  limits: { fileSize: 4 * 1024 ** 3 },
   fileFilter: (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
-    if (isConvertibleAudio(fixFilename(file.originalname))) {
+    if (inputKind(fixFilename(file.originalname)) !== null) {
       cb(null, true);
     } else {
-      cb(new HttpError(400, 'Solo se pueden convertir ficheros de audio'));
+      cb(new HttpError(400, 'Solo se pueden convertir ficheros de audio o vídeo'));
     }
   },
 });
@@ -223,22 +224,29 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
     }
 
     const originalName = fixFilename(file.originalname);
+    const kind = inputKind(originalName);
+    if (kind === null || formatKind(format) !== kind) {
+      return res
+        .status(400)
+        .json({ error: 'No se puede convertir un audio a vídeo ni un vídeo a audio' });
+    }
     if (isSameFormat(originalName, format)) {
       return res.status(400).json({ error: 'El fichero ya está en ese formato' });
     }
 
-    const outDir = path.join(DOWNLOADS_DIR, 'Converted', 'Audio');
+    const kindDir = kind === 'audio' ? 'Audio' : 'Video';
+    const outDir = path.join(DOWNLOADS_DIR, 'Converted', kindDir);
     fs.mkdirSync(outDir, { recursive: true });
     const filename = conversionOutputName(originalName, format, outDir);
 
     try {
-      await convertAudio(file.path, path.join(outDir, filename), format);
+      await convertFile(file.path, path.join(outDir, filename), format);
     } catch (err) {
       console.error('Conversion failed:', err);
       return res.status(422).json({ error: 'No se pudo convertir el fichero' });
     }
 
-    res.json({ filename, path: `Converted/Audio/${filename}` });
+    res.json({ filename, path: `Converted/${kindDir}/${filename}` });
   } finally {
     fs.rm(file.path, { force: true }, () => {});
   }
@@ -371,6 +379,7 @@ process.on('unhandledRejection', (reason) => {
 fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
 fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
 fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
+fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
 const migrated = migrateRootFiles(DOWNLOADS_DIR);
 if (migrated > 0) {
   console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);

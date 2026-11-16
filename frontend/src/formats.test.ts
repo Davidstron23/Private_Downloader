@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatsOfKind, kindOf, defaultFormat } from './formats';
+import { formatsOfKind, kindOf, defaultFormat, fileKind, formatForKind } from './formats';
 
 describe('formatsOfKind', () => {
   it('devuelve solo los formatos de audio cuando el tipo es audio', () => {
@@ -26,5 +26,32 @@ describe('defaultFormat', () => {
   it('propone mp3 para audio y mp4 para vídeo', () => {
     expect(defaultFormat('audio')).toBe('mp3');
     expect(defaultFormat('video')).toBe('mp4');
+  });
+});
+
+describe('fileKind', () => {
+  it('detecta audio y vídeo por la extensión sin importar mayúsculas', () => {
+    expect(fileKind('a.MP3')).toBe('audio');
+    expect(fileKind('a.wma')).toBe('audio');
+    expect(fileKind('a.mp4')).toBe('video');
+    expect(fileKind('a.MKV')).toBe('video');
+    expect(fileKind('a.flv')).toBe('video');
+  });
+
+  it('devuelve null si no es audio ni vídeo o no tiene extensión', () => {
+    expect(fileKind('a.txt')).toBeNull();
+    expect(fileKind('mp3')).toBeNull();
+  });
+});
+
+describe('formatForKind', () => {
+  it('mantiene el formato si ya es del tipo del fichero', () => {
+    expect(formatForKind('ogg', 'audio')).toBe('ogg');
+    expect(formatForKind('webm', 'video')).toBe('webm');
+  });
+
+  it('cambia al formato por defecto si el tipo no coincide', () => {
+    expect(formatForKind('mp3', 'video')).toBe('mp4');
+    expect(formatForKind('mkv', 'audio')).toBe('mp3');
   });
 });

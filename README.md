@@ -14,6 +14,7 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 - Load a `.csv`, `.xlsx` or `.xls` file and the YouTube links in it are extracted automatically.
 - Audio formats: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC and WAV.
 - Convert audio files from your computer to any of the audio formats; conversions are saved in `downloads/Converted/Audio/`.
+- Convert video files from your computer to MP4, WebM or MKV; conversions are saved in `downloads/Converted/Video/`.
 - Full videos, with picture and sound, as MP4, WebM or MKV.
 - Clean file names: no YouTube ID and no tags like "(Official Video)".
 - Live progress for each download, and a cancel button for the queue.
@@ -91,6 +92,7 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 - Cargar un `.csv`, `.xlsx` o `.xls` y sacar de él los enlaces de YouTube automáticamente.
 - Formatos de audio: MP3, OGG Vorbis, Opus, M4A (AAC), FLAC y WAV.
 - Convertir audios de tu ordenador a cualquiera de los formatos de audio; las conversiones se guardan en `downloads/Converted/Audio/`.
+- Convertir vídeos de tu ordenador a MP4, WebM o MKV; las conversiones se guardan en `downloads/Converted/Video/`.
 - Vídeos completos, con imagen y sonido, en MP4, WebM o MKV.
 - Nombres de fichero limpios: sin el ID de YouTube ni etiquetas como "(Official Video)".
 - Progreso en directo de cada descarga y botón para cancelar la cola.
