@@ -19,7 +19,7 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 - Full videos, with picture and sound, as MP4, WebM or MKV.
 - Clean file names: no YouTube ID and no tags like "(Official Video)".
 - Live progress for each download, and a cancel button for the queue.
-- A library with the downloaded files, which you can download again from the browser or delete.
+- A library with the downloaded files, where you can search by name, filter by type and format, download them again from the browser or delete them.
 - Supported links: `youtube.com/watch`, `youtu.be`, Shorts and YouTube Music.
 
 ### Requirements
@@ -98,7 +98,7 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 - Vídeos completos, con imagen y sonido, en MP4, WebM o MKV.
 - Nombres de fichero limpios: sin el ID de YouTube ni etiquetas como "(Official Video)".
 - Progreso en directo de cada descarga y botón para cancelar la cola.
-- Una biblioteca con los ficheros descargados, que puedes volver a bajar desde el navegador o borrar.
+- Una biblioteca con los ficheros descargados, donde puedes buscar por nombre, filtrar por tipo y formato, volver a bajarlos desde el navegador o borrarlos.
 - Enlaces admitidos: `youtube.com/watch`, `youtu.be`, Shorts y YouTube Music.
 
 ### Requisitos

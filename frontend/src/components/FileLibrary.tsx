@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { availableFormats, filterLibrary, type KindFilter } from '../library';
 
 interface FileItem {
   filename: string;
@@ -7,6 +8,7 @@ interface FileItem {
   size: number;
   sizeFormatted: string;
   createdAt: string;
+  kind: 'audio' | 'video';
 }
 
 interface FileLibraryProps {
@@ -16,6 +18,9 @@ interface FileLibraryProps {
 export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [files, setFiles] = useState<FileItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [query, setQuery] = useState<string>('');
+  const [kind, setKind] = useState<KindFilter>('all');
+  const [format, setFormat] = useState<string>('all');
 
   useEffect(() => {
     const fetchFiles = async (): Promise<void> => {
@@ -78,19 +83,112 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     );
   }
 
+  // Si el formato elegido ya no existe para este tipo (p. ej. tras borrar), se ignora
+  const formats = availableFormats(files, kind);
+  const activeFormat = formats.includes(format) ? format : 'all';
+  const filtered = filterLibrary(files, { query, kind, format: activeFormat });
+  const filtersActive = query.trim() !== '' || kind !== 'all' || activeFormat !== 'all';
+
+  const clearFilters = (): void => {
+    setQuery('');
+    setKind('all');
+    setFormat('all');
+  };
+
+  const fieldClass = `
+    w-full
+    bg-white dark:bg-surface-800
+    border-2 border-surface-light-500 dark:border dark:border-surface-700
+    text-slate-900 dark:text-zinc-200 text-sm font-medium
+    rounded-lg px-3 py-2
+    placeholder:text-slate-500 dark:placeholder:text-zinc-600
+    focus:outline-none
+    focus:border-accent-600 dark:focus:border-accent-500/50
+    focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
+    transition-all shadow-sm
+  `;
+  const labelClass =
+    'text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold';
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
           Library
         </h3>
-        <span className="text-xs text-slate-700 dark:text-zinc-600 font-bold">
-          {files.length} file{files.length !== 1 ? 's' : ''}
+        <span aria-live="polite" className="text-xs text-slate-700 dark:text-zinc-600 font-bold">
+          {filtersActive
+            ? `${filtered.length} de ${files.length} ficheros`
+            : `${files.length} ${files.length === 1 ? 'fichero' : 'ficheros'}`}
         </span>
       </div>
 
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col gap-1 sm:flex-1">
+          <label htmlFor="library-search" className={labelClass}>
+            Buscar
+          </label>
+          <input
+            id="library-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por nombre…"
+            className={fieldClass}
+          />
+        </div>
+        <div className="flex flex-col gap-1 sm:w-32">
+          <label htmlFor="library-kind" className={labelClass}>
+            Tipo
+          </label>
+          <select
+            id="library-kind"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as KindFilter)}
+            className={`${fieldClass} cursor-pointer`}
+          >
+            <option value="all">Todos</option>
+            <option value="audio">Audio</option>
+            <option value="video">Vídeo</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1 sm:w-32">
+          <label htmlFor="library-format" className={labelClass}>
+            Formato
+          </label>
+          <select
+            id="library-format"
+            value={activeFormat}
+            onChange={(e) => setFormat(e.target.value)}
+            className={`${fieldClass} cursor-pointer`}
+          >
+            <option value="all">Todos</option>
+            {formats.map((f) => (
+              <option key={f} value={f}>
+                {f.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {filtered.length === 0 && (
+        <div className="text-center py-6">
+          <p className="text-slate-600 dark:text-zinc-500 text-sm font-medium">
+            Ningún fichero coincide con la búsqueda
+          </p>
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="mt-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-accent-800 dark:text-accent-500 underline underline-offset-2 hover:bg-accent-200 dark:hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-colors"
+          >
+            Quitar filtros
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col gap-1.5">
-        {files.map((file) => (
+        {filtered.map((file) => (
           <div
             key={file.path}
             className="
