@@ -1,6 +1,6 @@
 import { useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { CONVERTIBLE_EXTENSIONS, fileKind, formatForKind, formatsOfKind } from '../formats';
-import type { FormatKind } from '../formats';
+import { CONVERTIBLE_EXTENSIONS, allowedKindsFor, fileKind, formatForKind } from '../formats';
+import FormatSelector from './FormatSelector';
 
 interface ConvertPanelProps {
   onConverted: () => void;
@@ -76,7 +76,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     }
   };
 
-  const kind: FormatKind = file ? (fileKind(file.name) ?? 'audio') : 'audio';
+  const selectedKind = file ? fileKind(file.name) : null;
   const canConvert = file !== null && !isConverting;
 
   return (
@@ -119,7 +119,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
           >
             {isDragOver
               ? 'Suelta el fichero aquí'
-              : 'Arrastra un audio o un vídeo, o haz clic para elegirlo'}
+              : 'Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para elegirlo'}
           </p>
           <p className="text-xs text-slate-600 dark:text-zinc-600 mt-1">
             {CONVERTIBLE_EXTENSIONS.join(', ')}
@@ -140,31 +140,19 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
         </p>
       )}
 
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="convert-format"
-          className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold"
-        >
-          Formato de destino
-        </label>
-        <select
-          id="convert-format"
-          value={format}
-          onChange={(e) => setFormat(e.target.value)}
-          className="
-            w-full bg-white dark:bg-surface-800
-            border-2 border-surface-light-500 dark:border dark:border-surface-700
-            rounded-lg px-4 py-3 text-sm text-slate-900 dark:text-zinc-200
-            focus:outline-none focus:border-accent-600 dark:focus:border-accent-500/50
-            focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
-          "
-        >
-          {formatsOfKind(kind).map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
+      <div className="flex flex-col gap-1">
+        <FormatSelector
+          format={format}
+          onChange={setFormat}
+          label="Formato de destino"
+          selectId="convert-format"
+          allowedKinds={allowedKindsFor(selectedKind)}
+        />
+        {selectedKind === 'video' && (
+          <p className="text-xs text-slate-600 dark:text-zinc-600">
+            Elige un formato de audio para extraer solo el sonido del vídeo.
+          </p>
+        )}
       </div>
 
       <div>

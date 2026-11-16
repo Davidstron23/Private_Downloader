@@ -19,6 +19,9 @@ import {
 } from './downloader';
 import {
   CONVERT_FORMATS,
+  MissingAudioError,
+  canConvert,
+  outputSubdir,
   convertFile,
   conversionOutputName,
   formatKind,
@@ -225,17 +228,17 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
 
     const originalName = fixFilename(file.originalname);
     const kind = inputKind(originalName);
-    if (kind === null || formatKind(format) !== kind) {
-      return res
-        .status(400)
-        .json({ error: 'No se puede convertir un audio a vídeo ni un vídeo a audio' });
+    const outKind = formatKind(format);
+    if (kind === null || outKind === undefined || !canConvert(kind, outKind)) {
+      return res.status(400).json({ error: 'No se puede convertir un audio a vídeo' });
     }
     if (isSameFormat(originalName, format)) {
       return res.status(400).json({ error: 'El fichero ya está en ese formato' });
     }
 
-    const kindDir = kind === 'audio' ? 'Audio' : 'Video';
-    const outDir = path.join(DOWNLOADS_DIR, 'Converted', kindDir);
+    // La carpeta depende del tipo de salida: extraer audio de un vídeo va a Audio.
+    const subdir = outputSubdir(format);
+    const outDir = path.join(DOWNLOADS_DIR, subdir);
     fs.mkdirSync(outDir, { recursive: true });
     const filename = conversionOutputName(originalName, format, outDir);
 
@@ -243,10 +246,13 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
       await convertFile(file.path, path.join(outDir, filename), format);
     } catch (err) {
       console.error('Conversion failed:', err);
+      if (err instanceof MissingAudioError) {
+        return res.status(422).json({ error: 'El vídeo no tiene pista de audio' });
+      }
       return res.status(422).json({ error: 'No se pudo convertir el fichero' });
     }
 
-    res.json({ filename, path: `Converted/${kindDir}/${filename}` });
+    res.json({ filename, path: `${subdir}/${filename}` });
   } finally {
     fs.rm(file.path, { force: true }, () => {});
   }

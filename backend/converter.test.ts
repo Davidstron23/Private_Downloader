@@ -8,7 +8,46 @@ import {
   formatKind,
   inputKind,
   isSameFormat,
+  canConvert,
+  outputSubdir,
+  isMissingAudioError,
 } from './converter';
+
+describe('canConvert', () => {
+  it('permite audio a audio, vídeo a vídeo y vídeo a audio, pero no audio a vídeo', () => {
+    expect(canConvert('audio', 'audio')).toBe(true);
+    expect(canConvert('video', 'video')).toBe(true);
+    expect(canConvert('video', 'audio')).toBe(true);
+    expect(canConvert('audio', 'video')).toBe(false);
+  });
+});
+
+describe('outputSubdir', () => {
+  it('depende del tipo del formato de salida', () => {
+    expect(outputSubdir('mp3')).toBe('Converted/Audio');
+    expect(outputSubdir('flac')).toBe('Converted/Audio');
+    expect(outputSubdir('mp4')).toBe('Converted/Video');
+    expect(outputSubdir('mkv')).toBe('Converted/Video');
+  });
+});
+
+describe('isMissingAudioError', () => {
+  it('detecta que el vídeo no tiene pista de audio', () => {
+    expect(isMissingAudioError('Output file #0 does not contain any stream')).toBe(true);
+    expect(isMissingAudioError('Output file does not contain any stream')).toBe(true);
+  });
+
+  it('es false para otros errores', () => {
+    expect(isMissingAudioError('Invalid data found when processing input')).toBe(false);
+    expect(isMissingAudioError('')).toBe(false);
+  });
+});
+
+describe('buildConvertArgs (vídeo a audio)', () => {
+  it('añade -vn al extraer el audio de un vídeo', () => {
+    expect(buildConvertArgs('in.mp4', 'out.mp3', 'mp3')).toContain('-vn');
+  });
+});
 
 describe('buildConvertArgs', () => {
   it('convierte a MP3 sin vídeo y con la salida al final', () => {
