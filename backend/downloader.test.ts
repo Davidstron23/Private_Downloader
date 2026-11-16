@@ -48,6 +48,26 @@ describe('buildDownloadArgs', () => {
     expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mp4');
   });
 
+  it('pide vídeo y audio unidos en WebM, priorizando flujos webm', () => {
+    const args = buildDownloadArgs(url, 'webm');
+
+    expect(args).not.toContain('-x');
+
+    const selector = args[args.indexOf('-f') + 1];
+    expect(selector.startsWith('bv*[ext=webm]+ba[ext=webm]')).toBe(true);
+    expect(selector).toContain('bv*+ba/b');
+
+    expect(args[args.indexOf('--merge-output-format') + 1]).toBe('webm');
+  });
+
+  it('pide la mejor combinación de vídeo y audio unida en MKV', () => {
+    const args = buildDownloadArgs(url, 'mkv');
+
+    expect(args).not.toContain('-x');
+    expect(args[args.indexOf('-f') + 1]).toBe('bv*+ba/b');
+    expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mkv');
+  });
+
   it('sigue pidiendo solo el audio para los formatos de audio', () => {
     const args = buildDownloadArgs(url, 'mp3');
 
