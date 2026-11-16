@@ -29,11 +29,13 @@ export interface DownloadProgress {
   eta?: string;
   size?: string;
   filename?: string;
+  path?: string;
   error?: string;
 }
 
 export interface DownloadResult {
   filename: string;
+  path: string;
   filepath: string;
   title: string;
 }
@@ -118,6 +120,10 @@ export const SUPPORTED_FORMATS: Record<string, FormatConfig> = {
 
 if (!fs.existsSync(DOWNLOADS_DIR)) {
   fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+}
+
+function kindDir(kind: 'audio' | 'video'): string {
+  return path.join(DOWNLOADS_DIR, kind === 'video' ? 'Video' : 'Audio');
 }
 
 // ---- yt-dlp command ----
@@ -206,7 +212,10 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
 
 export function buildDownloadArgs(url: string, format: string): string[] {
   const formatConfig: FormatConfig = SUPPORTED_FORMATS[format];
-  const outputTemplate: string = path.join(DOWNLOADS_DIR, '%(title)s [%(id)s].%(ext)s');
+  const outputTemplate: string = path.join(
+    kindDir(formatConfig.kind),
+    '%(title)s [%(id)s].%(ext)s',
+  );
 
   const common: string[] = ['--newline', '--no-playlist', '-o', outputTemplate, url.trim()];
 
@@ -303,12 +312,13 @@ export function downloadAudio(
         return;
       }
 
+      const kindFolder: string = kindDir(formatConfig.kind);
       let filepath: string = lastFilename;
       const expectedExt: string = format === 'ogg' ? '.ogg' : `.${format}`;
 
       if (!filepath || !fs.existsSync(filepath)) {
         const files = fs
-          .readdirSync(DOWNLOADS_DIR)
+          .readdirSync(kindFolder)
           .filter((f: string) => {
             const ext = path.extname(f).toLowerCase();
             if (format === 'ogg') return ext === '.ogg' || ext === '.vorbis';
@@ -316,8 +326,8 @@ export function downloadAudio(
           })
           .map((f: string) => ({
             name: f,
-            path: path.join(DOWNLOADS_DIR, f),
-            mtime: fs.statSync(path.join(DOWNLOADS_DIR, f)).mtime,
+            path: path.join(kindFolder, f),
+            mtime: fs.statSync(path.join(kindFolder, f)).mtime,
           }))
           .sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
 
@@ -344,8 +354,9 @@ export function downloadAudio(
       }
 
       const filename: string = path.basename(filepath);
-      onProgress({ phase: 'complete', percent: 100, filename });
-      resolve({ filename, filepath, title });
+      const relPath: string = path.relative(DOWNLOADS_DIR, filepath).split(path.sep).join('/');
+      onProgress({ phase: 'complete', percent: 100, filename, path: relPath });
+      resolve({ filename, path: relPath, filepath, title });
     });
 
     ytdlp.on('error', (err: NodeJS.ErrnoException) => {

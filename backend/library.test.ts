@@ -2,7 +2,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { listLibraryFiles } from './library';
+import { listLibraryFiles, migrateRootFiles, resolveLibraryPath } from './library';
+
+function write(dir: string, rel: string): void {
+  const full = path.join(dir, rel);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, 'x');
+}
+
+// La fecha de creación tiene poca resolución: esperamos un poco entre ficheros.
+function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 
 describe('listLibraryFiles', () => {
   let dir: string;
@@ -16,9 +27,10 @@ describe('listLibraryFiles', () => {
   });
 
   it('la biblioteca incluye los MP4 junto a los audios', () => {
-    for (const name of ['cancion.mp3', 'video.mp4', 'notas.txt', 'video.f137.mp4.part']) {
-      fs.writeFileSync(path.join(dir, name), 'x');
+    for (const name of ['Audio/cancion.mp3', 'Video/video.mp4', 'Audio/notas.txt']) {
+      write(dir, name);
     }
+    write(dir, 'Video/video.f137.mp4.part');
 
     const files = listLibraryFiles(dir);
 
@@ -27,8 +39,8 @@ describe('listLibraryFiles', () => {
   });
 
   it('la biblioteca incluye los WebM y MKV', () => {
-    for (const name of ['clip.webm', 'pelicula.mkv', 'clip.f248.webm.part']) {
-      fs.writeFileSync(path.join(dir, name), 'x');
+    for (const name of ['Video/clip.webm', 'Video/pelicula.mkv', 'Video/clip.f248.webm.part']) {
+      write(dir, name);
     }
 
     const files = listLibraryFiles(dir);
@@ -36,5 +48,101 @@ describe('listLibraryFiles', () => {
     expect(files.map((f) => f.filename).sort()).toEqual(['clip.webm', 'pelicula.mkv']);
     expect(files.find((f) => f.filename === 'clip.webm')?.format).toBe('WEBM');
     expect(files.find((f) => f.filename === 'pelicula.mkv')?.format).toBe('MKV');
+  });
+
+  it('lista los ficheros de Audio y Video con su ruta relativa y su tipo', () => {
+    write(dir, 'Audio/x.mp3');
+    write(dir, 'Video/y.mp4');
+
+    const files = listLibraryFiles(dir);
+
+    const audio = files.find((f) => f.filename === 'x.mp3');
+    const video = files.find((f) => f.filename === 'y.mp4');
+    expect(audio?.path).toBe('Audio/x.mp3');
+    expect(audio?.kind).toBe('audio');
+    expect(video?.path).toBe('Video/y.mp4');
+    expect(video?.kind).toBe('video');
+  });
+
+  it('ordena los ficheros de los más nuevos a los más antiguos entre carpetas', () => {
+    write(dir, 'Audio/viejo.mp3');
+    pause(50);
+    write(dir, 'Audio/medio.mp3');
+    pause(50);
+    write(dir, 'Video/nuevo.mp4');
+
+    const files = listLibraryFiles(dir);
+
+    expect(files.map((f) => f.filename)).toEqual(['nuevo.mp4', 'medio.mp3', 'viejo.mp3']);
+  });
+
+  it('no falla si las carpetas Audio o Video no existen', () => {
+    expect(listLibraryFiles(dir)).toEqual([]);
+
+    write(dir, 'Audio/x.mp3');
+    expect(listLibraryFiles(dir).map((f) => f.path)).toEqual(['Audio/x.mp3']);
+  });
+});
+
+describe('resolveLibraryPath', () => {
+  const dir = path.join(os.tmpdir(), 'biblioteca-ruta');
+
+  it('devuelve la ruta absoluta de un fichero dentro de la biblioteca', () => {
+    expect(resolveLibraryPath(dir, 'Audio/x.mp3')).toBe(path.join(dir, 'Audio', 'x.mp3'));
+  });
+
+  it('rechaza las rutas que salen de la biblioteca', () => {
+    const rutas = [
+      '../x',
+      'Audio/../../x',
+      `../${path.basename(dir)}-otra/x`,
+      path.resolve(os.tmpdir(), 'x.mp3'),
+    ];
+    for (const ruta of rutas) {
+      expect(resolveLibraryPath(dir, ruta), ruta).toBeNull();
+    }
+  });
+});
+
+describe('migrateRootFiles', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migracion-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('mueve los ficheros sueltos a Audio o Video según su extensión', () => {
+    for (const name of ['a.mp3', 'b.flac', 'c.mp4', 'd.webm', 'e.mkv']) {
+      fs.writeFileSync(path.join(dir, name), 'x');
+    }
+
+    const moved = migrateRootFiles(dir);
+
+    expect(moved).toBe(5);
+    expect(fs.readdirSync(path.join(dir, 'Audio')).sort()).toEqual(['a.mp3', 'b.flac']);
+    expect(fs.readdirSync(path.join(dir, 'Video')).sort()).toEqual(['c.mp4', 'd.webm', 'e.mkv']);
+    expect(fs.existsSync(path.join(dir, 'a.mp3'))).toBe(false);
+  });
+
+  it('deja intactos los ficheros que no son de la biblioteca', () => {
+    fs.writeFileSync(path.join(dir, 'video.f137.mp4.part'), 'x');
+    fs.writeFileSync(path.join(dir, 'lista.csv'), 'x');
+
+    expect(migrateRootFiles(dir)).toBe(0);
+    expect(fs.readdirSync(dir).sort()).toEqual(['lista.csv', 'video.f137.mp4.part']);
+  });
+
+  it('no sobrescribe un fichero que ya existe en la carpeta de destino', () => {
+    fs.mkdirSync(path.join(dir, 'Audio'));
+    fs.writeFileSync(path.join(dir, 'Audio', 'a.mp3'), 'viejo');
+    fs.writeFileSync(path.join(dir, 'a.mp3'), 'nuevo');
+
+    expect(migrateRootFiles(dir)).toBe(1);
+    expect(fs.readFileSync(path.join(dir, 'Audio', 'a.mp3'), 'utf8')).toBe('viejo');
+    expect(fs.readFileSync(path.join(dir, 'Audio', 'a (2).mp3'), 'utf8')).toBe('nuevo');
   });
 });

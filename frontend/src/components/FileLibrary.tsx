@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 
 interface FileItem {
   filename: string;
+  path: string;
   format: string;
   size: number;
   sizeFormatted: string;
@@ -32,14 +33,14 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     fetchFiles();
   }, [refreshTrigger]);
 
-  const deleteFile = async (filename: string): Promise<void> => {
-    if (!window.confirm(`Delete ${filename}?`)) return;
+  const deleteFile = async (file: FileItem): Promise<void> => {
+    if (!window.confirm(`Delete ${file.filename}?`)) return;
 
     try {
-      await fetch(`/api/files/${encodeURIComponent(filename)}`, {
+      await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
         method: 'DELETE',
       });
-      setFiles((prev) => prev.filter((f) => f.filename !== filename));
+      setFiles((prev) => prev.filter((f) => f.path !== file.path));
     } catch (err) {
       console.error('Failed to delete file:', err);
     }
@@ -91,7 +92,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       <div className="flex flex-col gap-1.5">
         {files.map((file) => (
           <div
-            key={file.filename}
+            key={file.path}
             className="
               group flex items-center gap-3
               bg-white dark:bg-surface-900
@@ -130,7 +131,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
               <a
-                href={`/api/download/${encodeURIComponent(file.filename)}`}
+                href={`/api/download?path=${encodeURIComponent(file.path)}`}
                 download
                 className="p-2 rounded-md hover:bg-accent-200 dark:hover:bg-accent-500/10 text-slate-500 dark:text-zinc-500 hover:text-accent-700 dark:hover:text-accent-500 transition-colors"
                 title="Download"
@@ -145,7 +146,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 </svg>
               </a>
               <button
-                onClick={() => deleteFile(file.filename)}
+                onClick={() => deleteFile(file)}
                 className="p-2 rounded-md hover:bg-red-200 dark:hover:bg-danger/10 text-slate-500 dark:text-zinc-500 hover:text-red-700 dark:hover:text-danger transition-colors"
                 title="Delete"
               >
