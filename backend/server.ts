@@ -27,6 +27,8 @@ import {
   formatKind,
   inputKind,
   isSameFormat,
+  probeDuration,
+  progressPercent,
 } from './converter';
 import {
   LIBRARY_EXTENSIONS,
@@ -254,17 +256,50 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
     fs.mkdirSync(outDir, { recursive: true });
     const filename = conversionOutputName(originalName, format, outDir);
 
+    // A partir de aquí la respuesta es un stream NDJSON: un evento JSON por línea.
+    const duration = await probeDuration(file.path);
+    res.status(200);
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    // Si el cliente se va, ffmpeg termina igualmente (cancelar queda fuera de alcance).
+    const send = (event: object): void => {
+      if (res.writableEnded || res.destroyed) return;
+      res.write(JSON.stringify(event) + '\n');
+    };
+
+    let lastPercent: number | null = null;
+    const sendPercent = (percent: number | null): void => {
+      if (percent !== null && percent === lastPercent) return;
+      lastPercent = percent;
+      send({ type: 'progress', percent });
+    };
+
+    sendPercent(duration === null ? null : 0);
+
     try {
-      await convertFile(file.path, path.join(outDir, filename), format);
+      await convertFile(file.path, path.join(outDir, filename), format, (seconds) => {
+        const percent = progressPercent(seconds, duration);
+        if (percent !== null) sendPercent(percent);
+      });
     } catch (err) {
       console.error('Conversion failed:', err);
-      if (err instanceof MissingAudioError) {
-        return res.status(422).json({ error: 'El vídeo no tiene pista de audio' });
-      }
-      return res.status(422).json({ error: 'No se pudo convertir el fichero' });
+      send({
+        type: 'error',
+        error:
+          err instanceof MissingAudioError
+            ? 'El vídeo no tiene pista de audio'
+            : 'No se pudo convertir el fichero',
+      });
+      res.end();
+      return;
     }
 
-    res.json({ filename, path: `${subdir}/${filename}` });
+    if (duration !== null && lastPercent !== 100) sendPercent(100);
+    send({ type: 'done', filename, path: `${subdir}/${filename}` });
+    res.end();
   } finally {
     fs.rm(file.path, { force: true }, () => {});
   }

@@ -1,6 +1,8 @@
 import { useRef, useState, DragEvent, ChangeEvent } from 'react';
 import { CONVERTIBLE_EXTENSIONS, allowedKindsFor, fileKind, formatForKind } from '../formats';
+import { ConvertEvent, parseNdjson } from '../ndjson';
 import FormatSelector from './FormatSelector';
+import ProgressBar from './ProgressBar';
 
 interface ConvertPanelProps {
   onConverted: () => void;
@@ -20,7 +22,8 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<string>('mp3');
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
-  const [isConverting, setIsConverting] = useState<boolean>(false);
+  const [phase, setPhase] = useState<'idle' | 'uploading' | 'converting'>('idle');
+  const [percent, setPercent] = useState<number | null>(null);
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -50,9 +53,10 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     e.target.value = '';
   };
 
-  const handleConvert = async (): Promise<void> => {
+  const handleConvert = (): void => {
     if (!file) return;
-    setIsConverting(true);
+    setPhase('uploading');
+    setPercent(0);
     setError(null);
     setResult(null);
 
@@ -60,23 +64,72 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     body.append('format', format);
     body.append('file', file);
 
-    try {
-      const res = await fetch('/api/convert', { method: 'POST', body });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error ?? 'No se pudo convertir el fichero');
-      } else {
-        setResult(data as ConvertResult);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/convert');
+
+    // done y error se tratan una sola vez; consumed marca lo ya parseado de responseText.
+    let finished = false;
+    let consumed = 0;
+    const finish = (message: string | null, done?: ConvertResult): void => {
+      if (finished) return;
+      finished = true;
+      if (done) {
+        setResult(done);
         onConverted();
       }
-    } catch {
-      setError('No se pudo conectar con el servidor');
-    } finally {
-      setIsConverting(false);
-    }
+      if (message) setError(message);
+      setPhase('idle');
+    };
+
+    const isStream = (): boolean =>
+      xhr.status === 200 && (xhr.getResponseHeader('Content-Type') ?? '').includes('ndjson');
+
+    const processStream = (): void => {
+      const chunk = xhr.responseText.slice(consumed);
+      const { events, rest } = parseNdjson(chunk);
+      consumed += chunk.length - rest.length;
+      for (const raw of events) {
+        const event = raw as ConvertEvent;
+        if (event.type === 'progress') setPercent(event.percent);
+        else if (event.type === 'done')
+          finish(null, { filename: event.filename, path: event.path });
+        else if (event.type === 'error') finish(event.error);
+      }
+    };
+
+    xhr.upload.onprogress = (e: ProgressEvent) => {
+      setPhase('uploading');
+      setPercent(e.lengthComputable ? Math.round((e.loaded / e.total) * 100) : null);
+    };
+    xhr.upload.onload = () => {
+      setPhase('converting');
+      setPercent(null);
+    };
+    xhr.onprogress = () => {
+      if (isStream()) processStream();
+    };
+    xhr.onload = () => {
+      if (xhr.status !== 200) {
+        let message = 'No se pudo convertir el fichero';
+        try {
+          message = JSON.parse(xhr.responseText).error ?? message;
+        } catch {
+          // cuerpo no JSON: mensaje genérico
+        }
+        finish(message);
+        return;
+      }
+      if (isStream()) processStream();
+      finish('La conversión se interrumpió');
+    };
+    xhr.onerror = () => finish('No se pudo conectar con el servidor');
+    xhr.onabort = () => finish('No se pudo conectar con el servidor');
+
+    xhr.send(body);
   };
 
   const selectedKind = file ? fileKind(file.name) : null;
+  const isConverting = phase !== 'idle';
   const canConvert = file !== null && !isConverting;
 
   return (
@@ -171,12 +224,26 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
             }
           `}
         >
-          {isConverting ? 'Convirtiendo…' : 'Convertir'}
+          {phase === 'uploading'
+            ? 'Subiendo…'
+            : phase === 'converting'
+              ? 'Convirtiendo…'
+              : 'Convertir'}
         </button>
       </div>
 
+      {isConverting && (
+        <ProgressBar
+          label={phase === 'uploading' ? 'Subiendo…' : 'Convirtiendo…'}
+          percent={percent}
+        />
+      )}
+
       {result && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-accent-200 dark:bg-accent-500/5 border-2 border-accent-600 dark:border dark:border-accent-500/20 text-sm text-accent-800 dark:text-accent-400/80">
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-accent-200 dark:bg-accent-500/5 border-2 border-accent-600 dark:border dark:border-accent-500/20 text-sm text-accent-800 dark:text-accent-400/80"
+        >
           <span>
             Convertido: <strong className="break-all">{result.filename}</strong>
           </span>
