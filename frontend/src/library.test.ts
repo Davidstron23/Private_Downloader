@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalize, filterLibrary, availableFormats } from './library';
+import { normalize, filterLibrary, availableFormats, sortLibrary, paginate } from './library';
 
 const files = [
   { filename: 'Bad Bunny - Tití (Live).mp3', kind: 'audio' as const, format: 'mp3' },
@@ -78,5 +78,108 @@ describe('availableFormats', () => {
 
   it('con la biblioteca vacía devuelve una lista vacía', () => {
     expect(availableFormats([], 'all')).toEqual([]);
+  });
+});
+
+const f = (filename: string, size = 1, createdAt = '2024-01-01T00:00:00Z') => ({
+  filename,
+  size,
+  createdAt,
+});
+const names = (list: { filename: string }[]) => list.map((x) => x.filename);
+
+describe('sortLibrary', () => {
+  const dated = [
+    f('b', 1, '2024-02-01T00:00:00Z'),
+    f('c', 1, '2024-03-01T00:00:00Z'),
+    f('a', 1, '2024-01-01T00:00:00Z'),
+  ];
+
+  it('ordena por más recientes', () => {
+    expect(names(sortLibrary(dated, 'newest'))).toEqual(['c', 'b', 'a']);
+  });
+
+  it('ordena por más antiguos', () => {
+    expect(names(sortLibrary(dated, 'oldest'))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('ordena por nombre A-Z sin distinguir mayúsculas ni acentos', () => {
+    const res = sortLibrary([f('banana'), f('Arbol'), f('árbol'), f('Cesta')], 'name-asc');
+    const list = names(res);
+    expect(Math.abs(list.indexOf('árbol') - list.indexOf('Arbol'))).toBe(1);
+    expect(list.indexOf('árbol')).toBeLessThan(list.indexOf('banana'));
+    expect(list.indexOf('Arbol')).toBeLessThan(list.indexOf('banana'));
+    expect(list.slice(2)).toEqual(['banana', 'Cesta']);
+  });
+
+  it('ordena numéricamente: Track 2 antes que Track 10', () => {
+    const res = sortLibrary([f('Track 10'), f('Track 2'), f('Track 1')], 'name-asc');
+    expect(names(res)).toEqual(['Track 1', 'Track 2', 'Track 10']);
+  });
+
+  it('ordena por nombre Z-A', () => {
+    expect(names(sortLibrary([f('a'), f('c'), f('b')], 'name-desc'))).toEqual(['c', 'b', 'a']);
+  });
+
+  it('ordena por más grandes y más pequeños', () => {
+    const sized = [f('a', 5), f('b', 50), f('c', 1)];
+    expect(names(sortLibrary(sized, 'largest'))).toEqual(['b', 'a', 'c']);
+    expect(names(sortLibrary(sized, 'smallest'))).toEqual(['c', 'a', 'b']);
+  });
+
+  it('no modifica el array original', () => {
+    const input = [f('b'), f('a')];
+    const copy = [...input];
+    const res = sortLibrary(input, 'name-asc');
+    expect(input).toEqual(copy);
+    expect(res).not.toBe(input);
+  });
+
+  it('desempata por nombre ascendente', () => {
+    const sameSize = [f('b', 5), f('a', 5), f('c', 5)];
+    expect(names(sortLibrary(sameSize, 'largest'))).toEqual(['a', 'b', 'c']);
+    expect(names(sortLibrary(sameSize, 'smallest'))).toEqual(['a', 'b', 'c']);
+    const sameDate = [f('b'), f('a'), f('c')];
+    expect(names(sortLibrary(sameDate, 'newest'))).toEqual(['a', 'b', 'c']);
+    expect(names(sortLibrary(sameDate, 'oldest'))).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('paginate', () => {
+  const items = Array.from({ length: 12 }, (_, i) => i + 1);
+
+  it('devuelve la primera página', () => {
+    expect(paginate(items, 1, 5)).toEqual({ items: [1, 2, 3, 4, 5], page: 1, totalPages: 3 });
+  });
+
+  it('devuelve una página intermedia', () => {
+    expect(paginate(items, 2, 5)).toEqual({ items: [6, 7, 8, 9, 10], page: 2, totalPages: 3 });
+  });
+
+  it('la última página puede ser parcial', () => {
+    expect(paginate(items, 3, 5)).toEqual({ items: [11, 12], page: 3, totalPages: 3 });
+  });
+
+  it('una página por encima del total se ajusta a la última', () => {
+    expect(paginate(items, 99, 5).page).toBe(3);
+    expect(paginate(items, 99, 5).items).toEqual([11, 12]);
+  });
+
+  it('página 0 o negativa se ajusta a 1', () => {
+    expect(paginate(items, 0, 5).page).toBe(1);
+    expect(paginate(items, -4, 5).page).toBe(1);
+  });
+
+  it('NaN y decimales se tratan con sensatez', () => {
+    expect(paginate(items, NaN, 5).page).toBe(1);
+    expect(paginate(items, 2.7, 5).page).toBe(2);
+  });
+
+  it('lista vacía: página 1, una página y sin elementos', () => {
+    expect(paginate([], 1, 5)).toEqual({ items: [], page: 1, totalPages: 1 });
+  });
+
+  it('pageSize mayor que la lista: una sola página con todo', () => {
+    expect(paginate(items, 1, 100)).toEqual({ items, page: 1, totalPages: 1 });
   });
 });
