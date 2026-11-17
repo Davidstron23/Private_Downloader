@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { normalize, filterLibrary, availableFormats, sortLibrary, paginate } from './library';
+import {
+  normalize,
+  filterLibrary,
+  availableFormats,
+  sortLibrary,
+  paginate,
+  toggleSelected,
+  selectionState,
+  setAllSelected,
+} from './library';
 
 const files = [
   { filename: 'Bad Bunny - Tití (Live).mp3', kind: 'audio' as const, format: 'mp3' },
@@ -181,5 +190,61 @@ describe('paginate', () => {
 
   it('pageSize mayor que la lista: una sola página con todo', () => {
     expect(paginate(items, 1, 100)).toEqual({ items, page: 1, totalPages: 1 });
+  });
+});
+
+describe('toggleSelected', () => {
+  it('añade una ruta que no estaba seleccionada', () => {
+    expect(toggleSelected(new Set(['a']), 'b')).toEqual(new Set(['a', 'b']));
+  });
+
+  it('quita una ruta que ya estaba seleccionada', () => {
+    expect(toggleSelected(new Set(['a', 'b']), 'a')).toEqual(new Set(['b']));
+  });
+
+  it('no modifica el conjunto original', () => {
+    const original = new Set(['a']);
+    const result = toggleSelected(original, 'b');
+    expect(result).not.toBe(original);
+    expect([...original]).toEqual(['a']);
+  });
+});
+
+describe('selectionState', () => {
+  it('es none si no hay ninguno visible seleccionado', () => {
+    expect(selectionState(new Set(), ['a', 'b'])).toBe('none');
+  });
+
+  it('es some si solo hay algunos visibles seleccionados', () => {
+    expect(selectionState(new Set(['a']), ['a', 'b'])).toBe('some');
+  });
+
+  it('es all si están todos los visibles seleccionados', () => {
+    expect(selectionState(new Set(['a', 'b']), ['a', 'b'])).toBe('all');
+  });
+
+  it('es none si no hay ficheros visibles', () => {
+    expect(selectionState(new Set(['a']), [])).toBe('none');
+  });
+
+  it('no cuenta los seleccionados que no están visibles', () => {
+    expect(selectionState(new Set(['x']), ['a', 'b'])).toBe('none');
+    expect(selectionState(new Set(['a', 'x']), ['a'])).toBe('all');
+  });
+});
+
+describe('setAllSelected', () => {
+  it('añade todos los visibles y conserva los demás', () => {
+    expect(setAllSelected(new Set(['x']), ['a', 'b'], true)).toEqual(new Set(['x', 'a', 'b']));
+  });
+
+  it('quita solo los visibles y conserva los demás', () => {
+    expect(setAllSelected(new Set(['x', 'a', 'b']), ['a', 'b'], false)).toEqual(new Set(['x']));
+  });
+
+  it('no modifica el conjunto original', () => {
+    const original = new Set(['a']);
+    setAllSelected(original, ['b'], true);
+    expect([...original]).toEqual(['a']);
   });
 });

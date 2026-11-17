@@ -80,6 +80,50 @@ export function resolveLibraryPath(dir: string, relPath: string): string | null 
   return resolved;
 }
 
+export interface BulkDeleteResult {
+  deleted: string[];
+  failed: { path: string; error: string }[];
+}
+
+export const MAX_BULK_PATHS = 1000;
+
+// Valida el cuerpo del borrado múltiple: array de 1 a 1000 cadenas no vacías.
+export function isValidPathList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_BULK_PATHS &&
+    value.every((p) => typeof p === 'string' && p !== '')
+  );
+}
+
+// Borra varios ficheros de la biblioteca. Nunca se detiene en el primer error.
+export function deleteLibraryFiles(dir: string, relPaths: string[]): BulkDeleteResult {
+  const result: BulkDeleteResult = { deleted: [], failed: [] };
+
+  for (const relPath of new Set(relPaths)) {
+    const filepath = resolveLibraryPath(dir, relPath);
+    if (!filepath || !LIBRARY_EXTENSIONS.includes(path.extname(filepath).toLowerCase())) {
+      result.failed.push({ path: relPath, error: 'Access denied' });
+      continue;
+    }
+
+    if (!fs.existsSync(filepath) || !fs.statSync(filepath).isFile()) {
+      result.failed.push({ path: relPath, error: 'File not found' });
+      continue;
+    }
+
+    try {
+      fs.unlinkSync(filepath);
+      result.deleted.push(relPath);
+    } catch {
+      result.failed.push({ path: relPath, error: 'Failed to delete file' });
+    }
+  }
+
+  return result;
+}
+
 const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv'];
 
 // Mueve a Audio/ o Video/ los ficheros de versiones antiguas que están sueltos en `dir`.

@@ -30,6 +30,8 @@ import {
 } from './converter';
 import {
   LIBRARY_EXTENSIONS,
+  deleteLibraryFiles,
+  isValidPathList,
   listLibraryFiles,
   migrateRootFiles,
   resolveLibraryPath,
@@ -177,6 +179,16 @@ app.delete('/api/files', (req: Request, res: Response) => {
   } catch {
     res.status(500).json({ error: 'Failed to delete file' });
   }
+});
+
+// Borrado múltiple: devuelve qué ficheros se borraron y cuáles fallaron.
+app.post('/api/files/delete', (req: Request, res: Response) => {
+  const paths: unknown = req.body?.paths;
+  if (!isValidPathList(paths)) {
+    return res.status(400).json({ error: 'Invalid paths' });
+  }
+
+  res.json(deleteLibraryFiles(DOWNLOADS_DIR, paths));
 });
 
 app.post('/api/upload', upload.single('file'), (req: Request, res: Response) => {

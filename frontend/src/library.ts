@@ -5,7 +5,6 @@ export type KindFilter = 'all' | 'audio' | 'video';
 export interface LibraryFilters {
   query: string;
   kind: KindFilter;
-  /** 'all' o un formato concreto (sin distinguir mayúsculas) */
   format: string;
 }
 
@@ -15,7 +14,6 @@ interface Filterable {
   format: string;
 }
 
-// Minúsculas y sin diacríticos: 'Canción' -> 'cancion', 'ñandú' -> 'nandu'
 export function normalize(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
@@ -32,7 +30,6 @@ export function filterLibrary<T extends Filterable>(files: T[], filters: Library
   });
 }
 
-// Formatos presentes en la biblioteca (únicos, en minúsculas y ordenados)
 export function availableFormats(
   files: { kind: 'audio' | 'video'; format: string }[],
   kind: KindFilter,
@@ -69,7 +66,6 @@ const comparators: Record<LibrarySort, (a: Sortable, b: Sortable) => number> = {
   smallest: (a, b) => a.size - b.size || byName(a, b),
 };
 
-// Devuelve una copia ordenada; no modifica el array original
 export function sortLibrary<T extends Sortable>(files: T[], sort: LibrarySort): T[] {
   return [...files].sort(comparators[sort]);
 }
@@ -85,4 +81,34 @@ export function paginate<T>(
   const current = Math.min(Math.max(requested, 1), totalPages);
   const start = (current - 1) * pageSize;
   return { items: items.slice(start, start + pageSize), page: current, totalPages };
+}
+
+// Selección múltiple de la biblioteca (por ruta de fichero).
+
+export type SelectionState = 'none' | 'some' | 'all';
+
+export function toggleSelected(selected: ReadonlySet<string>, path: string): Set<string> {
+  const next = new Set(selected);
+  if (!next.delete(path)) next.add(path);
+  return next;
+}
+
+export function selectionState(selected: ReadonlySet<string>, visible: string[]): SelectionState {
+  const count = visible.filter((path) => selected.has(path)).length;
+  if (count === 0) return 'none';
+  return count === visible.length ? 'all' : 'some';
+}
+
+// Marcar añade todos los visibles; desmarcar quita solo los visibles y conserva el resto
+export function setAllSelected(
+  selected: ReadonlySet<string>,
+  visible: string[],
+  checked: boolean,
+): Set<string> {
+  const next = new Set(selected);
+  for (const path of visible) {
+    if (checked) next.add(path);
+    else next.delete(path);
+  }
+  return next;
 }

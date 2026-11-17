@@ -3,7 +3,10 @@ import {
   availableFormats,
   filterLibrary,
   paginate,
+  selectionState,
+  setAllSelected,
   sortLibrary,
+  toggleSelected,
   PAGE_SIZES,
   type KindFilter,
   type LibrarySort,
@@ -32,7 +35,12 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [sort, setSort] = useState<LibrarySort>('newest');
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  // Solo cuentan los seleccionados que siguen en la lista (p. ej. tras recargarla)
+  const selectedPaths = files.filter((f) => selected.has(f.path)).map((f) => f.path);
 
   useEffect(() => {
     const fetchFiles = async (): Promise<void> => {
@@ -58,8 +66,58 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         method: 'DELETE',
       });
       setFiles((prev) => prev.filter((f) => f.path !== file.path));
+      setSelected((prev) => {
+        if (!prev.has(file.path)) return prev;
+        const next = new Set(prev);
+        next.delete(file.path);
+        return next;
+      });
     } catch (err) {
       console.error('Failed to delete file:', err);
+    }
+  };
+
+  // Cambiar búsqueda o filtros descarta la selección y su error
+  const resetSelection = (): void => {
+    setSelected(new Set());
+    setBulkError(null);
+  };
+
+  const deleteSelected = async (): Promise<void> => {
+    const paths = selectedPaths;
+    const n = paths.length;
+    if (!window.confirm(`¿Borrar ${n} ${n === 1 ? 'fichero' : 'ficheros'}? No se puede deshacer.`))
+      return;
+
+    setBulkDeleting(true);
+    setBulkError(null);
+    try {
+      const res = await fetch('/api/files/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const result: { deleted: string[]; failed: { path: string; error: string }[] } =
+        await res.json();
+
+      // Un fichero que ya no existe en disco cuenta como borrado: sale de la lista y de la selección
+      const gone = new Set([
+        ...result.deleted,
+        ...result.failed.filter((f) => f.error === 'File not found').map((f) => f.path),
+      ]);
+      setFiles((prev) => prev.filter((f) => !gone.has(f.path)));
+      setSelected((prev) => new Set([...prev].filter((p) => !gone.has(p))));
+      const k = result.failed.filter((f) => !gone.has(f.path)).length;
+      if (k > 0)
+        setBulkError(
+          k === 1 ? 'No se pudo borrar 1 fichero' : `No se pudieron borrar ${k} ficheros`,
+        );
+    } catch (err) {
+      console.error('Failed to delete files:', err);
+      setBulkError('No se pudo completar el borrado');
+    } finally {
+      setBulkDeleting(false);
     }
   };
 
@@ -109,6 +167,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     setKind('all');
     setFormat('all');
     setPage(1);
+    resetSelection();
   };
 
   const goToPage = (target: number): void => {
@@ -130,6 +189,12 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   `;
   const pageButtonClass =
     'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-colors';
+  const dangerButtonClass =
+    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-red-700 dark:border-danger text-red-800 dark:text-danger shadow-sm hover:bg-red-100 dark:hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:focus-visible:ring-danger disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+  const checkboxClass =
+    'w-4 h-4 flex-shrink-0 cursor-pointer accent-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1';
+  const filteredPaths = filtered.map((f) => f.path);
+  const selection = selectionState(selected, filteredPaths);
   const labelClass =
     'text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold';
 
@@ -158,6 +223,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(1);
+              resetSelection();
             }}
             placeholder="Buscar por nombre…"
             className={fieldClass}
@@ -173,6 +239,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             onChange={(e) => {
               setKind(e.target.value as KindFilter);
               setPage(1);
+              resetSelection();
             }}
             className={`${fieldClass} cursor-pointer`}
           >
@@ -191,6 +258,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             onChange={(e) => {
               setFormat(e.target.value);
               setPage(1);
+              resetSelection();
             }}
             className={`${fieldClass} cursor-pointer`}
           >
@@ -240,6 +308,55 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         </div>
       )}
 
+      {filtered.length > 0 && (
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer w-fit">
+          <input
+            type="checkbox"
+            checked={selection === 'all'}
+            ref={(el) => {
+              if (el) el.indeterminate = selection === 'some';
+            }}
+            onChange={(e) => setSelected(setAllSelected(selected, filteredPaths, e.target.checked))}
+            className={checkboxClass}
+          />
+          {`Seleccionar los ${filtered.length} resultados`}
+        </label>
+      )}
+
+      {selectedPaths.length > 0 && (
+        <div
+          role="region"
+          aria-label="Acciones de selección"
+          className="flex flex-wrap items-center gap-3 rounded-lg bg-white dark:bg-surface-900 border-2 border-surface-light-500 dark:border dark:border-surface-700 shadow-sm px-4 py-2"
+        >
+          <span className="text-sm font-semibold text-slate-900 dark:text-zinc-200">
+            {selectedPaths.length} {selectedPaths.length === 1 ? 'seleccionado' : 'seleccionados'}
+          </span>
+          <button
+            type="button"
+            onClick={deleteSelected}
+            disabled={bulkDeleting}
+            className={dangerButtonClass}
+          >
+            Borrar seleccionados
+          </button>
+          <button
+            type="button"
+            onClick={resetSelection}
+            disabled={bulkDeleting}
+            className={pageButtonClass}
+          >
+            Quitar selección
+          </button>
+        </div>
+      )}
+
+      {bulkError && (
+        <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-400">
+          {bulkError}
+        </p>
+      )}
+
       <div className="flex flex-col gap-1.5">
         {pageItems.map((file) => (
           <div
@@ -255,6 +372,14 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               transition-all duration-200
             "
           >
+            <input
+              type="checkbox"
+              aria-label={`Seleccionar ${file.filename}`}
+              checked={selected.has(file.path)}
+              onChange={() => setSelected(toggleSelected(selected, file.path))}
+              className={checkboxClass}
+            />
+
             <div className="flex-shrink-0 w-8 h-8 rounded-md bg-accent-200 dark:bg-accent-500/10 border-2 border-accent-600 dark:border dark:border-accent-500/20 flex items-center justify-center">
               <svg
                 className="w-4 h-4 text-accent-800 dark:text-accent-500/60"
