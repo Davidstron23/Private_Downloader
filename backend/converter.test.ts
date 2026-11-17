@@ -11,6 +11,9 @@ import {
   canConvert,
   outputSubdir,
   isMissingAudioError,
+  parseProgressTime,
+  progressPercent,
+  parseDuration,
 } from './converter';
 
 describe('canConvert', () => {
@@ -173,5 +176,61 @@ describe('isSameFormat', () => {
     expect(isSameFormat('a.wav', 'mp3')).toBe(false);
     expect(isSameFormat('a.MP4', 'mp4')).toBe(true);
     expect(isSameFormat('a.mkv', 'mp4')).toBe(false);
+  });
+});
+
+describe('buildConvertArgs (progreso)', () => {
+  it('pide el progreso por stdout antes de la salida', () => {
+    const args = buildConvertArgs('in.wav', 'out.mp3', 'mp3');
+    const i = args.indexOf('-progress');
+    expect(args.slice(i, i + 2)).toEqual(['-progress', 'pipe:1']);
+    expect(args).toContain('-nostats');
+    expect(i).toBeLessThan(args.length - 1);
+  });
+});
+
+describe('parseProgressTime', () => {
+  it('lee out_time_us de un bloque con varias claves', () => {
+    const text = 'frame=10\nout_time_us=1500000\nout_time=00:00:01.500000\nprogress=continue\n';
+    expect(parseProgressTime(text)).toBe(1.5);
+  });
+
+  it('usa el último valor si hay varios', () => {
+    expect(parseProgressTime('out_time_us=1000000\nout_time_us=3000000\n')).toBe(3);
+  });
+
+  it('devuelve null si no hay valor o es N/A', () => {
+    expect(parseProgressTime('frame=1\nprogress=continue\n')).toBeNull();
+    expect(parseProgressTime('out_time_us=N/A\n')).toBeNull();
+  });
+});
+
+describe('progressPercent', () => {
+  it('calcula el porcentaje redondeado', () => {
+    expect(progressPercent(62, 100)).toBe(62);
+    expect(progressPercent(1, 3)).toBe(33);
+  });
+
+  it('limita entre 0 y 100', () => {
+    expect(progressPercent(150, 100)).toBe(100);
+    expect(progressPercent(-5, 100)).toBe(0);
+  });
+
+  it('es null sin duración válida', () => {
+    expect(progressPercent(5, 0)).toBeNull();
+    expect(progressPercent(5, null)).toBeNull();
+    expect(progressPercent(5, NaN)).toBeNull();
+  });
+});
+
+describe('parseDuration', () => {
+  it('lee la duración de ffprobe', () => {
+    expect(parseDuration('123.456000\n')).toBe(123.456);
+  });
+
+  it('es null con N/A, vacío o cero', () => {
+    expect(parseDuration('N/A\n')).toBeNull();
+    expect(parseDuration('')).toBeNull();
+    expect(parseDuration('0\n')).toBeNull();
   });
 });
