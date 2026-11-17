@@ -176,7 +176,7 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
 
     const timeout = setTimeout(() => {
       process.kill();
-      reject(new Error('Video info timed out after 15s'));
+      reject(new Error('Se agotó el tiempo al obtener la información del vídeo (15 s)'));
     }, 15000);
 
     process.stdout.on('data', (data: Buffer) => {
@@ -189,7 +189,7 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
     process.on('close', (code: number | null) => {
       clearTimeout(timeout);
       if (code !== 0) {
-        reject(new Error(`Failed to get video info: ${stderr}`));
+        reject(new Error(`No se pudo obtener la información del vídeo: ${stderr}`));
         return;
       }
       try {
@@ -202,7 +202,7 @@ export function getVideoInfo(url: string): Promise<VideoInfo> {
           id: info.id,
         });
       } catch {
-        reject(new Error('Failed to parse video info'));
+        reject(new Error('No se pudo leer la información del vídeo'));
       }
     });
   });
@@ -251,7 +251,7 @@ export function downloadAudio(
   return new Promise((resolve, reject) => {
     const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
     if (!formatConfig) {
-      reject(new Error(`Unsupported format: ${format}`));
+      reject(new Error(`Formato no admitido: ${format}`));
       return;
     }
 
@@ -308,7 +308,7 @@ export function downloadAudio(
     ytdlp.on('close', (code: number | null) => {
       if (code !== 0) {
         onProgress({ phase: 'error', percent: 0, error: stderr });
-        reject(new Error(`Download failed: ${stderr}`));
+        reject(new Error(`Error al descargar: ${stderr}`));
         return;
       }
 
@@ -337,7 +337,7 @@ export function downloadAudio(
       }
 
       if (!filepath || !fs.existsSync(filepath)) {
-        reject(new Error('Audio file not found after download'));
+        reject(new Error('No se encontró el fichero tras la descarga'));
         return;
       }
 
@@ -361,7 +361,7 @@ export function downloadAudio(
 
     ytdlp.on('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'ENOENT') {
-        reject(new Error('python not found! Make sure Python is installed and in your PATH.'));
+        reject(new Error('No se encuentra Python. Comprueba que está instalado y en el PATH.'));
       } else {
         reject(err);
       }

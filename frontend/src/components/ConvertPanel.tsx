@@ -1,5 +1,12 @@
 import { useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { CONVERTIBLE_EXTENSIONS, allowedKindsFor, fileKind, formatForKind } from '../formats';
+import {
+  CONVERTIBLE_EXTENSIONS,
+  allowedKindsFor,
+  fileKind,
+  formatForKind,
+  kindOf,
+  showExtractHint,
+} from '../formats';
 import { ConvertEvent, parseNdjson } from '../ndjson';
 import FormatSelector from './FormatSelector';
 import ProgressBar from './ProgressBar';
@@ -154,7 +161,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
         `}
       >
         <svg
-          className={`w-8 h-8 ${isDragOver ? 'text-accent-600 dark:text-accent-400' : 'text-slate-500 dark:text-zinc-600'} transition-colors`}
+          className={`w-8 h-8 ${isDragOver ? 'text-accent-600 dark:text-accent-400' : 'text-slate-600 dark:text-zinc-400'} transition-colors`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -174,7 +181,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
               ? 'Suelta el fichero aquí'
               : 'Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para elegirlo'}
           </p>
-          <p className="text-xs text-slate-600 dark:text-zinc-600 mt-1">
+          <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
             {CONVERTIBLE_EXTENSIONS.join(', ')}
           </p>
         </div>
@@ -201,8 +208,8 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
           selectId="convert-format"
           allowedKinds={allowedKindsFor(selectedKind)}
         />
-        {selectedKind === 'video' && (
-          <p className="text-xs text-slate-600 dark:text-zinc-600">
+        {showExtractHint(selectedKind, kindOf(format)) && (
+          <p className="text-xs text-slate-600 dark:text-zinc-400">
             Elige un formato de audio para extraer solo el sonido del vídeo.
           </p>
         )}
@@ -220,7 +227,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
             ${
               canConvert
                 ? 'bg-accent-500 text-slate-950 hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
-                : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
+                : 'bg-surface-light-400 dark:bg-surface-700 text-slate-700 dark:text-zinc-400 cursor-not-allowed'
             }
           `}
         >
@@ -259,7 +266,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-sm text-red-800 dark:text-danger/80"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-sm text-red-800 dark:text-red-400"
         >
           {error}
         </div>

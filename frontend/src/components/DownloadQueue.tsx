@@ -20,39 +20,39 @@ interface PhaseConfig {
 
 const PHASE_CONFIG: Record<string, PhaseConfig> = {
   pending: {
-    color: 'text-slate-500 dark:text-zinc-500',
+    color: 'text-slate-700 dark:text-zinc-400',
     bg: 'bg-slate-400 dark:bg-zinc-700',
-    label: 'Waiting...',
+    label: 'En espera…',
   },
   starting: {
     color: 'text-orange-700 dark:text-warn',
     bg: 'bg-orange-600 dark:bg-warn',
-    label: 'Getting info...',
+    label: 'Obteniendo información…',
   },
   downloading: {
-    color: 'text-accent-700 dark:text-accent-500',
+    color: 'text-accent-800 dark:text-accent-500',
     bg: 'bg-accent-600 dark:bg-accent-500',
-    label: 'Downloading',
+    label: 'Descargando',
   },
   converting: {
     color: 'text-purple-700 dark:text-purple-400',
     bg: 'bg-purple-600 dark:bg-purple-400',
-    label: 'Converting',
+    label: 'Convirtiendo',
   },
   complete: {
-    color: 'text-accent-700 dark:text-accent-500',
+    color: 'text-accent-800 dark:text-accent-500',
     bg: 'bg-accent-600 dark:bg-accent-500',
-    label: 'Complete!',
+    label: 'Completado',
   },
   error: {
     color: 'text-red-700 dark:text-danger',
     bg: 'bg-red-600 dark:bg-danger',
-    label: 'Failed',
+    label: 'Error',
   },
   invalid: {
     color: 'text-red-700 dark:text-danger',
     bg: 'bg-red-600 dark:bg-danger',
-    label: 'Invalid URL',
+    label: 'Enlace no válido',
   },
 };
 
@@ -77,7 +77,7 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
             {data.title || data.url}
           </p>
           {data.title && (
-            <p className="text-xs text-slate-600 dark:text-zinc-600 truncate mt-0.5">{data.url}</p>
+            <p className="text-xs text-slate-600 dark:text-zinc-400 truncate mt-0.5">{data.url}</p>
           )}
         </div>
         <span className={`text-xs font-display whitespace-nowrap ${phase.color}`}>
@@ -100,10 +100,10 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
       )}
 
       {data.phase === 'downloading' && (
-        <div className="flex items-center gap-3 mt-2 text-xs text-slate-600 dark:text-zinc-500">
+        <div className="flex items-center gap-3 mt-2 text-xs text-slate-600 dark:text-zinc-400">
           <span>{percent.toFixed(1)}%</span>
           {data.speed && <span>{data.speed}</span>}
-          {data.eta && <span>ETA: {data.eta}</span>}
+          {data.eta && <span>Quedan {data.eta}</span>}
           {data.size && <span>{data.size}</span>}
         </div>
       )}
@@ -130,17 +130,17 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
                 d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
               />
             </svg>
-            Save file
+            Guardar fichero
           </a>
-          <span className="text-xs text-slate-600 dark:text-zinc-600 truncate">
+          <span className="text-xs text-slate-600 dark:text-zinc-400 truncate">
             {data.filename}
           </span>
         </div>
       )}
 
       {(data.phase === 'error' || data.phase === 'invalid') && (
-        <p className="text-xs text-red-700 dark:text-danger/70 mt-2 line-clamp-2">
-          {data.error || 'Unknown error'}
+        <p className="text-xs text-red-700 dark:text-red-400 mt-2 line-clamp-2">
+          {data.error || 'Error desconocido'}
         </p>
       )}
     </div>
@@ -155,17 +155,17 @@ export default function DownloadQueue({ downloads, queueStatus, queueDone }: Dow
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
-          Download Queue
+        <h3 className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
+          Cola de descargas
         </h3>
         {queueStatus && (
-          <span className="text-xs font-display text-accent-700 dark:text-accent-500/70 font-bold">
-            {queueStatus.completed}/{queueStatus.total} complete
+          <span className="text-xs font-display text-accent-800 dark:text-accent-500/70 font-bold">
+            {queueStatus.completed}/{queueStatus.total} completados
           </span>
         )}
         {queueDone && (
-          <span className="text-xs font-display text-accent-700 dark:text-accent-500 font-bold">
-            ✓ All downloads finished
+          <span className="text-xs font-display text-accent-800 dark:text-accent-500 font-bold">
+            ✓ Descargas terminadas
           </span>
         )}
       </div>

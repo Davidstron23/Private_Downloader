@@ -15,7 +15,7 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warn opacity-75"></span>
           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-warn"></span>
         </span>
-        <span className="text-orange-800 dark:text-zinc-400">Connecting to backend...</span>
+        <span className="text-orange-800 dark:text-zinc-400">Conectando con el servidor…</span>
       </div>
     );
   }
@@ -31,7 +31,7 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
         ${
           allGood
             ? 'bg-accent-200 dark:bg-accent-500/5 border-2 border-accent-600 dark:border dark:border-accent-500/20 text-accent-800 dark:text-accent-400'
-            : 'bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-red-800 dark:text-danger'
+            : 'bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-red-800 dark:text-red-400'
         }
       `}
     >
@@ -44,38 +44,38 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
             className={`relative inline-flex rounded-full h-2.5 w-2.5 ${allGood ? 'bg-accent-500' : 'bg-danger'}`}
           ></span>
         </span>
-        <span>{isConnected ? 'Connected' : 'Disconnected'}</span>
+        <span>{isConnected ? 'Conectado' : 'Desconectado'}</span>
       </div>
 
       <span className="text-surface-light-400 dark:text-surface-600">|</span>
 
       <span
         className={
-          deps.ytdlp ? 'text-accent-700 dark:text-accent-500/70' : 'text-red-700 dark:text-danger'
+          deps.ytdlp ? 'text-accent-800 dark:text-accent-500/70' : 'text-red-800 dark:text-red-400'
         }
       >
-        yt-dlp: {deps.ytdlp ? '✓' : '✗ missing'}
+        yt-dlp: {deps.ytdlp ? '✓' : '✗ no encontrado'}
       </span>
 
       <span
         className={
-          deps.ffmpeg ? 'text-accent-700 dark:text-accent-500/70' : 'text-red-700 dark:text-danger'
+          deps.ffmpeg ? 'text-accent-800 dark:text-accent-500/70' : 'text-red-800 dark:text-red-400'
         }
       >
-        ffmpeg: {deps.ffmpeg ? '✓' : '✗ missing'}
+        ffmpeg: {deps.ffmpeg ? '✓' : '✗ no encontrado'}
       </span>
 
       {!deps.ytdlp && (
-        <span className="text-xs text-slate-700 dark:text-zinc-500 ml-2">
-          → Run:{' '}
+        <span className="text-xs text-slate-700 dark:text-zinc-400 ml-2">
+          → Instala yt-dlp:{' '}
           <code className="bg-slate-200 dark:bg-surface-800 px-1.5 py-0.5 rounded font-display text-xs font-semibold">
             pip install yt-dlp
           </code>
         </span>
       )}
       {!deps.ffmpeg && (
-        <span className="text-xs text-slate-700 dark:text-zinc-500 ml-2">
-          → Install ffmpeg for your OS
+        <span className="text-xs text-slate-700 dark:text-zinc-400 ml-2">
+          → Instala ffmpeg para tu sistema operativo
         </span>
       )}
     </div>

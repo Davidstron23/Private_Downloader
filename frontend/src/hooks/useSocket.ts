@@ -97,7 +97,7 @@ export function useSocket(): UseSocketReturn {
             status: 'error',
             dependencies: { ytdlp: false, ffmpeg: false },
             formats: {},
-            message: 'Backend not reachable',
+            message: 'No se puede conectar con el servidor',
           }),
         );
     });
@@ -157,7 +157,12 @@ export function useSocket(): UseSocketReturn {
       urls.forEach((url) => {
         setDownloads((prev) => {
           const next = new Map(prev);
-          next.set(url, { url, phase: 'invalid', percent: 0, error: 'Not a valid YouTube URL' });
+          next.set(url, {
+            url,
+            phase: 'invalid',
+            percent: 0,
+            error: 'No es un enlace de YouTube válido',
+          });
           return next;
         });
       });

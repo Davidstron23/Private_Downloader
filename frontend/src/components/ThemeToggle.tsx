@@ -16,7 +16,7 @@ export default function ThemeToggle() {
         transition-all duration-300
         group
       "
-      aria-label="Toggle theme"
+      aria-label={isDark ? 'Activar modo claro' : 'Activar modo oscuro'}
     >
       {/* Track glow effect */}
       <div

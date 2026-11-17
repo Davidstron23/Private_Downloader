@@ -11,7 +11,7 @@ export function parseFileForUrls(file: File): Promise<string[]> {
       try {
         const result = event.target?.result;
         if (!result) {
-          reject(new Error('Failed to read file'));
+          reject(new Error('No se pudo leer el fichero'));
           return;
         }
 
@@ -35,12 +35,12 @@ export function parseFileForUrls(file: File): Promise<string[]> {
         const unique = [...new Set(urls)];
         resolve(unique);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        reject(new Error(`Failed to parse file: ${message}`));
+        const message = err instanceof Error ? err.message : 'Error desconocido';
+        reject(new Error(`No se pudo procesar el fichero: ${message}`));
       }
     };
 
-    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.onerror = () => reject(new Error('No se pudo leer el fichero'));
     reader.readAsArrayBuffer(file);
   });
 }

@@ -80,7 +80,7 @@ const upload = multer({
     if (allowedExtensions.includes(ext)) {
       cb(null, true);
     } else {
-      cb(new HttpError(400, 'Only CSV and Excel files are allowed'));
+      cb(new HttpError(400, 'Solo se admiten ficheros CSV y Excel'));
     }
   },
 });
@@ -117,10 +117,10 @@ app.get('/api/health', async (req: Request, res: Response) => {
     formats: SUPPORTED_FORMATS,
     downloadsDir: DOWNLOADS_DIR,
     message: !deps.ytdlp
-      ? '⚠️ yt-dlp not found. Run: pip install yt-dlp'
+      ? '⚠️ No se encuentra yt-dlp. Instálalo con: pip install yt-dlp'
       : !deps.ffmpeg
-        ? '⚠️ ffmpeg not found. Install ffmpeg for your OS.'
-        : '✅ All dependencies ready!',
+        ? '⚠️ No se encuentra ffmpeg. Instálalo para tu sistema operativo.'
+        : '✅ Todas las dependencias están listas',
   });
 });
 
@@ -138,7 +138,7 @@ app.get('/api/files', (req: Request, res: Response) => {
 
     res.json(files);
   } catch {
-    res.status(500).json({ error: 'Failed to list files' });
+    res.status(500).json({ error: 'No se pudo listar los ficheros' });
   }
 });
 
@@ -146,18 +146,18 @@ app.get('/api/files', (req: Request, res: Response) => {
 function resolveRequestedFile(req: Request, res: Response): string | null {
   const relPath = req.query.path;
   if (typeof relPath !== 'string' || !relPath) {
-    res.status(400).json({ error: 'Missing path' });
+    res.status(400).json({ error: 'Falta la ruta' });
     return null;
   }
 
   const filepath = resolveLibraryPath(DOWNLOADS_DIR, relPath);
   if (!filepath || !LIBRARY_EXTENSIONS.includes(path.extname(filepath).toLowerCase())) {
-    res.status(403).json({ error: 'Access denied' });
+    res.status(403).json({ error: 'Acceso denegado' });
     return null;
   }
 
   if (!fs.existsSync(filepath)) {
-    res.status(404).json({ error: 'File not found' });
+    res.status(404).json({ error: 'Fichero no encontrado' });
     return null;
   }
 
@@ -177,9 +177,9 @@ app.delete('/api/files', (req: Request, res: Response) => {
 
   try {
     fs.unlinkSync(filepath);
-    res.json({ success: true, message: 'File deleted' });
+    res.json({ success: true, message: 'Fichero borrado' });
   } catch {
-    res.status(500).json({ error: 'Failed to delete file' });
+    res.status(500).json({ error: 'No se pudo borrar el fichero' });
   }
 });
 
@@ -187,7 +187,7 @@ app.delete('/api/files', (req: Request, res: Response) => {
 app.post('/api/files/delete', (req: Request, res: Response) => {
   const paths: unknown = req.body?.paths;
   if (!isValidPathList(paths)) {
-    return res.status(400).json({ error: 'Invalid paths' });
+    return res.status(400).json({ error: 'Rutas no válidas' });
   }
 
   res.json(deleteLibraryFiles(DOWNLOADS_DIR, paths));
@@ -196,7 +196,7 @@ app.post('/api/files/delete', (req: Request, res: Response) => {
 app.post('/api/upload', upload.single('file'), (req: Request, res: Response) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+      return res.status(400).json({ error: 'No se ha enviado ningún fichero' });
     }
 
     const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
@@ -223,8 +223,8 @@ app.post('/api/upload', upload.single('file'), (req: Request, res: Response) => 
       urls: uniqueUrls,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: `Failed to parse file: ${message}` });
+    const message = err instanceof Error ? err.message : 'Error desconocido';
+    res.status(500).json({ error: `No se pudo leer el fichero: ${message}` });
   }
 });
 
@@ -333,7 +333,7 @@ io.on('connection', (socket: Socket) => {
     isCancelled = false;
 
     if (!urls || !Array.isArray(urls) || urls.length === 0) {
-      socket.emit('download:error', { error: 'No URLs provided' });
+      socket.emit('download:error', { error: 'No se han indicado enlaces' });
       return;
     }
 
@@ -345,7 +345,7 @@ io.on('connection', (socket: Socket) => {
     }
 
     if (validUrls.length === 0) {
-      socket.emit('download:error', { error: 'No valid YouTube URLs found' });
+      socket.emit('download:error', { error: 'No hay enlaces de YouTube válidos' });
       return;
     }
 
@@ -395,7 +395,7 @@ io.on('connection', (socket: Socket) => {
           title: result.title,
         });
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
+        const message = err instanceof Error ? err.message : 'Error desconocido';
         socket.emit('download:error', {
           url,
           error: message,

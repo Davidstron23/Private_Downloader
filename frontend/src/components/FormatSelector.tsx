@@ -18,7 +18,7 @@ const KINDS: { kind: FormatKind; label: string }[] = [
 export default function FormatSelector({
   format,
   onChange,
-  label = 'Output Format',
+  label = 'Formato de salida',
   selectId = 'output-format',
   allowedKinds = ['audio', 'video'],
 }: FormatSelectorProps) {
@@ -34,7 +34,7 @@ export default function FormatSelector({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
+      <span className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
         Tipo
       </span>
       <div role="group" aria-label="Tipo de descarga" className="grid grid-cols-2 gap-2">
@@ -68,7 +68,7 @@ export default function FormatSelector({
       </div>
       <label
         htmlFor={selectId}
-        className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold"
+        className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold"
       >
         {label}
       </label>
@@ -98,7 +98,7 @@ export default function FormatSelector({
         </select>
         <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
           <svg
-            className="w-4 h-4 text-slate-700 dark:text-zinc-500"
+            className="w-4 h-4 text-slate-700 dark:text-zinc-400"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"

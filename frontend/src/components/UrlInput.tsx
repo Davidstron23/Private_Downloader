@@ -20,7 +20,7 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
   const processFile = async (file: File): Promise<void> => {
     const ext = file.name.split('.').pop()?.toLowerCase();
     if (!ext || !['csv', 'xlsx', 'xls'].includes(ext)) {
-      setFileError('Only CSV and Excel files are supported');
+      setFileError('Solo se admiten ficheros CSV y Excel');
       return;
     }
 
@@ -34,10 +34,10 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
         const newText = currentUrls ? currentUrls + '\n' + urls.join('\n') : urls.join('\n');
         onUrlTextChange(newText);
       } else {
-        setFileError('No YouTube URLs found in the file');
+        setFileError('No se han encontrado enlaces de YouTube en el fichero');
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
+      const message = err instanceof Error ? err.message : 'Error desconocido';
       setFileError(message);
     }
   };
@@ -67,12 +67,12 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
-          YouTube URLs
+        <label className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
+          Enlaces de YouTube
         </label>
         {urlCount > 0 && (
-          <span className="text-xs font-display text-accent-700 dark:text-accent-500/70 font-bold">
-            {urlCount} URL{urlCount !== 1 ? 's' : ''}
+          <span className="text-xs font-display text-accent-800 dark:text-accent-500/70 font-bold">
+            {urlCount} {urlCount === 1 ? 'enlace' : 'enlaces'}
           </span>
         )}
       </div>
@@ -80,7 +80,7 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
       <textarea
         value={urlText}
         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onUrlTextChange(e.target.value)}
-        placeholder={`Paste YouTube URLs here (one per line)...\n\nhttps://www.youtube.com/watch?v=...\nhttps://youtu.be/...\nhttps://music.youtube.com/watch?v=...`}
+        placeholder={`Pega aquí los enlaces de YouTube (uno por línea)…\n\nhttps://www.youtube.com/watch?v=...\nhttps://youtu.be/...\nhttps://music.youtube.com/watch?v=...`}
         rows={6}
         className="
           w-full
@@ -89,7 +89,7 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
           rounded-lg px-4 py-3 text-sm
           text-slate-900 dark:text-zinc-200
           font-mono
-          placeholder:text-slate-500 dark:placeholder:text-zinc-600
+          placeholder:text-slate-600 dark:placeholder:text-zinc-400
           focus:outline-none
           focus:border-accent-600 dark:focus:border-accent-500/50
           focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
@@ -119,7 +119,7 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
         `}
       >
         <svg
-          className={`w-8 h-8 ${isDragOver ? 'text-accent-600 dark:text-accent-400' : 'text-slate-500 dark:text-zinc-600'} transition-colors`}
+          className={`w-8 h-8 ${isDragOver ? 'text-accent-600 dark:text-accent-400' : 'text-slate-600 dark:text-zinc-400'} transition-colors`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -136,10 +136,12 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
           <p
             className={`text-sm font-medium ${isDragOver ? 'text-accent-700 dark:text-accent-400' : 'text-slate-700 dark:text-zinc-400'}`}
           >
-            {isDragOver ? 'Drop file here' : 'Drag a CSV or Excel file, or click to browse'}
+            {isDragOver
+              ? 'Suelta el fichero aquí'
+              : 'Arrastra un fichero CSV o Excel, o haz clic para elegirlo'}
           </p>
-          <p className="text-xs text-slate-600 dark:text-zinc-600 mt-1">
-            Supports .csv, .xlsx, .xls — URLs are extracted automatically
+          <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
+            Admite .csv, .xlsx y .xls. Los enlaces se extraen automáticamente
           </p>
         </div>
 
@@ -163,14 +165,14 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
           <span className="text-accent-800 dark:text-accent-400/80">
-            <strong>{fileInfo.name}</strong> — {fileInfo.urlCount} URL
-            {fileInfo.urlCount !== 1 ? 's' : ''} found
+            <strong>{fileInfo.name}</strong>: {fileInfo.urlCount}{' '}
+            {fileInfo.urlCount === 1 ? 'enlace encontrado' : 'enlaces encontrados'}
           </span>
         </div>
       )}
 
       {fileError && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-sm text-red-800 dark:text-danger/80">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-sm text-red-800 dark:text-red-400">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               strokeLinecap="round"

@@ -6,6 +6,7 @@ import {
   fileKind,
   formatForKind,
   allowedKindsFor,
+  showExtractHint,
 } from './formats';
 
 describe('allowedKindsFor', () => {
@@ -74,5 +75,22 @@ describe('formatForKind', () => {
   it('cambia al formato por defecto si el tipo no coincide', () => {
     expect(formatForKind('mp3', 'video')).toBe('mp4');
     expect(formatForKind('mkv', 'audio')).toBe('mp3');
+  });
+});
+
+describe('showExtractHint', () => {
+  it('se muestra con un vídeo y salida de vídeo', () => {
+    expect(showExtractHint('video', 'video')).toBe(true);
+  });
+
+  it('se oculta si la salida ya es audio', () => {
+    expect(showExtractHint('video', 'audio')).toBe(false);
+  });
+
+  it('se oculta con un audio o sin fichero', () => {
+    expect(showExtractHint('audio', 'audio')).toBe(false);
+    expect(showExtractHint('audio', 'video')).toBe(false);
+    expect(showExtractHint(null, 'video')).toBe(false);
+    expect(showExtractHint(null, 'audio')).toBe(false);
   });
 });

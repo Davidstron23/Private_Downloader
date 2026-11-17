@@ -112,3 +112,9 @@ export function setAllSelected(
   }
   return next;
 }
+
+// Contador de la cabecera: "M ficheros" si el filtro no quita nada, "N de M ficheros" si sí.
+export function libraryCounterText(filtered: number, total: number): string {
+  const noun = total === 1 ? 'fichero' : 'ficheros';
+  return filtered === total ? `${total} ${noun}` : `${filtered} de ${total} ${noun}`;
+}

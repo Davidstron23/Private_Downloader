@@ -106,8 +106,8 @@ export default function App() {
                 <h1 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-zinc-100 tracking-tight">
                   Private Downloader
                 </h1>
-                <p className="text-xs text-slate-600 dark:text-zinc-600 font-display">
-                  No ads · No tracking · Your music, your rules
+                <p className="text-xs text-slate-600 dark:text-zinc-400 font-display">
+                  Sin anuncios · Sin rastreo · Tu música, tus reglas
                 </p>
               </div>
             </div>
@@ -144,8 +144,8 @@ export default function App() {
                     transition-all duration-300
                     ${
                       canStart
-                        ? 'bg-accent-500 dark:bg-accent-500 text-white hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
-                        : 'bg-surface-light-400 dark:bg-surface-700 text-slate-500 dark:text-zinc-500 cursor-not-allowed'
+                        ? 'bg-accent-500 dark:bg-accent-500 text-slate-950 hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
+                        : 'bg-surface-light-400 dark:bg-surface-700 text-slate-700 dark:text-zinc-400 cursor-not-allowed'
                     }
                   `}
                     >
@@ -162,7 +162,7 @@ export default function App() {
                           d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
                         />
                       </svg>
-                      Download {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
+                      Descargar {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
                     </button>
                   ) : (
                     <button
@@ -192,7 +192,7 @@ export default function App() {
                           d="M6 18L18 6M6 6l12 12"
                         />
                       </svg>
-                      Cancel
+                      Cancelar
                     </button>
                   )}
 
@@ -203,12 +203,13 @@ export default function App() {
                     p-3 rounded-lg
                     bg-surface-light-200 dark:bg-surface-800
                     border-2 border-surface-light-500 dark:border-surface-700
-                    text-slate-700 dark:text-zinc-500
-                    hover:text-slate-900 dark:hover:text-zinc-300
+                    text-slate-700 dark:text-zinc-400
+                    hover:text-slate-900 dark:hover:text-zinc-200
                     hover:border-slate-700 dark:hover:border-surface-600
                     transition-all duration-200
                   "
-                      title="Clear URLs"
+                      title="Borrar enlaces"
+                      aria-label="Borrar enlaces"
                     >
                       <svg
                         className="w-4 h-4"
@@ -238,11 +239,11 @@ export default function App() {
                   <button
                     onClick={clearDownloads}
                     className="
-                  mt-3 text-xs font-display text-slate-600 dark:text-zinc-600
-                  hover:text-slate-900 dark:hover:text-zinc-400 transition-colors
+                  mt-3 text-xs font-display text-slate-600 dark:text-zinc-400
+                  hover:text-slate-900 dark:hover:text-zinc-200 transition-colors
                 "
                   >
-                    Clear queue
+                    Borrar cola
                   </button>
                 )}
               </div>
@@ -263,8 +264,8 @@ export default function App() {
         </div>
 
         <footer className="mt-12 pt-6 border-t-2 border-surface-light-300 dark:border-surface-900 text-center">
-          <p className="text-xs text-slate-600 dark:text-zinc-700 font-display">
-            Private Downloader v1.0 · For personal use only
+          <p className="text-xs text-slate-600 dark:text-zinc-400 font-display">
+            Private Downloader v1.0 · Solo para uso personal
           </p>
         </footer>
       </div>

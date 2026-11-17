@@ -41,7 +41,7 @@ export default function SectionTabs({ active, onChange }: SectionTabsProps) {
               ${
                 selected
                   ? 'border-accent-600 dark:border-accent-400 text-accent-800 dark:text-accent-400 bg-white/60 dark:bg-surface-800/60'
-                  : 'border-transparent text-slate-700 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-300'
+                  : 'border-transparent text-slate-700 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-300'
               }
             `}
           >
