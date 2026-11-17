@@ -1,5 +1,13 @@
-import { useState, useEffect } from 'react';
-import { availableFormats, filterLibrary, type KindFilter } from '../library';
+import { useState, useEffect, useRef } from 'react';
+import {
+  availableFormats,
+  filterLibrary,
+  paginate,
+  sortLibrary,
+  PAGE_SIZES,
+  type KindFilter,
+  type LibrarySort,
+} from '../library';
 
 interface FileItem {
   filename: string;
@@ -21,6 +29,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [query, setQuery] = useState<string>('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [format, setFormat] = useState<string>('all');
+  const [sort, setSort] = useState<LibrarySort>('newest');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fetchFiles = async (): Promise<void> => {
@@ -87,12 +99,21 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const formats = availableFormats(files, kind);
   const activeFormat = formats.includes(format) ? format : 'all';
   const filtered = filterLibrary(files, { query, kind, format: activeFormat });
+  const sorted = sortLibrary(filtered, sort);
+  // currentPage es la página ya ajustada al rango válido (p. ej. tras borrar la última)
+  const { items: pageItems, page: currentPage, totalPages } = paginate(sorted, page, pageSize);
   const filtersActive = query.trim() !== '' || kind !== 'all' || activeFormat !== 'all';
 
   const clearFilters = (): void => {
     setQuery('');
     setKind('all');
     setFormat('all');
+    setPage(1);
+  };
+
+  const goToPage = (target: number): void => {
+    setPage(target);
+    rootRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
 
   const fieldClass = `
@@ -107,11 +128,13 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
     transition-all shadow-sm
   `;
+  const pageButtonClass =
+    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-colors';
   const labelClass =
     'text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold';
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
           Library
@@ -132,7 +155,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             id="library-search"
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder="Buscar por nombre…"
             className={fieldClass}
           />
@@ -144,7 +170,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           <select
             id="library-kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as KindFilter)}
+            onChange={(e) => {
+              setKind(e.target.value as KindFilter);
+              setPage(1);
+            }}
             className={`${fieldClass} cursor-pointer`}
           >
             <option value="all">Todos</option>
@@ -159,7 +188,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           <select
             id="library-format"
             value={activeFormat}
-            onChange={(e) => setFormat(e.target.value)}
+            onChange={(e) => {
+              setFormat(e.target.value);
+              setPage(1);
+            }}
             className={`${fieldClass} cursor-pointer`}
           >
             <option value="all">Todos</option>
@@ -168,6 +200,27 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 {f.toUpperCase()}
               </option>
             ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1 sm:w-44">
+          <label htmlFor="library-sort" className={labelClass}>
+            Ordenar por
+          </label>
+          <select
+            id="library-sort"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as LibrarySort);
+              setPage(1);
+            }}
+            className={`${fieldClass} cursor-pointer`}
+          >
+            <option value="newest">Más recientes</option>
+            <option value="oldest">Más antiguos</option>
+            <option value="name-asc">Nombre A-Z</option>
+            <option value="name-desc">Nombre Z-A</option>
+            <option value="largest">Más grandes</option>
+            <option value="smallest">Más pequeños</option>
           </select>
         </div>
       </div>
@@ -188,7 +241,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       )}
 
       <div className="flex flex-col gap-1.5">
-        {filtered.map((file) => (
+        {pageItems.map((file) => (
           <div
             key={file.path}
             className="
@@ -261,6 +314,61 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           </div>
         ))}
       </div>
+
+      {filtered.length > PAGE_SIZES[0] && (
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          {totalPages > 1 ? (
+            <nav aria-label="Paginación" className="flex items-center gap-3">
+              <button
+                type="button"
+                aria-label="Página anterior"
+                disabled={currentPage === 1}
+                onClick={() => goToPage(currentPage - 1)}
+                className={pageButtonClass}
+              >
+                Anterior
+              </button>
+              <span
+                aria-live="polite"
+                className="text-sm text-slate-700 dark:text-zinc-400 font-medium"
+              >
+                Página {currentPage} de {totalPages}
+              </span>
+              <button
+                type="button"
+                aria-label="Página siguiente"
+                disabled={currentPage === totalPages}
+                onClick={() => goToPage(currentPage + 1)}
+                className={pageButtonClass}
+              >
+                Siguiente
+              </button>
+            </nav>
+          ) : (
+            <div />
+          )}
+          <div className="flex flex-col gap-1 sm:w-32">
+            <label htmlFor="library-page-size" className={labelClass}>
+              Por página
+            </label>
+            <select
+              id="library-page-size"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className={`${fieldClass} cursor-pointer`}
+            >
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
