@@ -128,17 +128,78 @@ function kindDir(kind: 'audio' | 'video'): string {
 
 // ---- yt-dlp command ----
 
-interface YtdlpCommand {
+export interface YtdlpCommand {
   command: string;
   baseArgs: string[];
 }
 
-function getYtdlpCommand(): YtdlpCommand {
-  return {
-    command: 'python',
-    baseArgs: ['-m', 'yt_dlp'],
-  };
+// yt-dlp puede estar como ejecutable suelto (winget, brew...) o como módulo de Python.
+// Se prueban en este orden; "py" es el lanzador de Python de Windows.
+export function ytdlpCandidates(platform: NodeJS.Platform): YtdlpCommand[] {
+  const candidates: YtdlpCommand[] = [
+    { command: 'yt-dlp', baseArgs: [] },
+    { command: 'python', baseArgs: ['-m', 'yt_dlp'] },
+    { command: 'python3', baseArgs: ['-m', 'yt_dlp'] },
+  ];
+  if (platform === 'win32') {
+    candidates.push({ command: 'py', baseArgs: ['-m', 'yt_dlp'] });
+  }
+  return candidates;
 }
+
+export const YTDLP_CANDIDATES: YtdlpCommand[] = ytdlpCandidates(process.platform);
+
+export async function findWorkingCommand(
+  candidates: YtdlpCommand[],
+  probe: (candidate: YtdlpCommand) => Promise<boolean>,
+): Promise<YtdlpCommand | null> {
+  for (const candidate of candidates) {
+    if (await probe(candidate)) return candidate;
+  }
+  return null;
+}
+
+// Lanza "<comando> --version": true si termina bien, false si falla o tarda demasiado.
+function probeCommand(candidate: YtdlpCommand): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    let child: ChildProcessWithoutNullStreams | undefined;
+    const timer = setTimeout(() => {
+      child?.kill();
+      finish(false);
+    }, 15000);
+    try {
+      child = spawn(candidate.command, [...candidate.baseArgs, '--version'], {
+        stdio: 'pipe',
+        windowsHide: true,
+      });
+      child.on('close', (code: number | null) => finish(code === 0));
+      child.on('error', () => finish(false));
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+let cachedYtdlp: YtdlpCommand | null = null;
+
+// Solo se guarda el acierto: si no hay yt-dlp se vuelve a buscar en la siguiente llamada,
+// así instalarlo con la app abierta funciona sin reiniciar.
+export async function resolveYtdlpCommand(): Promise<YtdlpCommand | null> {
+  if (cachedYtdlp) return cachedYtdlp;
+  const found = await findWorkingCommand(YTDLP_CANDIDATES, probeCommand);
+  if (found) cachedYtdlp = found;
+  return found;
+}
+
+const YTDLP_MISSING_MESSAGE =
+  'yt-dlp no está instalado. Instálalo con "pip install yt-dlp" o descarga el ejecutable de yt-dlp.';
 
 // ---- Validation ----
 
@@ -157,9 +218,11 @@ export function isValidYouTubeUrl(url: string): boolean {
 
 // ---- Video info ----
 
-export function getVideoInfo(url: string): Promise<VideoInfo> {
+export async function getVideoInfo(url: string): Promise<VideoInfo> {
+  const resolved = await resolveYtdlpCommand();
+  if (!resolved) throw new Error(YTDLP_MISSING_MESSAGE);
+  const { command, baseArgs } = resolved;
   return new Promise((resolve, reject) => {
-    const { command, baseArgs } = getYtdlpCommand();
     const args: string[] = [
       ...baseArgs,
       '--dump-json',
@@ -243,19 +306,21 @@ export function buildDownloadArgs(url: string, format: string): string[] {
 
 // ---- Main download ----
 
-export function downloadAudio(
+export async function downloadAudio(
   url: string,
   format: string = 'mp3',
   onProgress: (progress: DownloadProgress) => void = () => {},
 ): Promise<DownloadResult> {
-  return new Promise((resolve, reject) => {
-    const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
-    if (!formatConfig) {
-      reject(new Error(`Formato no admitido: ${format}`));
-      return;
-    }
+  const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
+  if (!formatConfig) {
+    throw new Error(`Formato no admitido: ${format}`);
+  }
 
-    const { command, baseArgs } = getYtdlpCommand();
+  const resolved = await resolveYtdlpCommand();
+  if (!resolved) throw new Error(YTDLP_MISSING_MESSAGE);
+  const { command, baseArgs } = resolved;
+
+  return new Promise((resolve, reject) => {
     const args: string[] = [...baseArgs, ...buildDownloadArgs(url, format)];
 
     const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
@@ -361,7 +426,9 @@ export function downloadAudio(
 
     ytdlp.on('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'ENOENT') {
-        reject(new Error('No se encuentra Python. Comprueba que está instalado y en el PATH.'));
+        reject(
+          new Error(`No se encontró "${command}". Comprueba que está instalado y en el PATH.`),
+        );
       } else {
         reject(err);
       }
@@ -371,33 +438,17 @@ export function downloadAudio(
 
 // ---- Check dependencies ----
 
-export function checkDependencies(): Promise<DependencyStatus> {
-  return new Promise((resolve) => {
-    const { command, baseArgs } = getYtdlpCommand();
-    const spawnOpts = { stdio: 'pipe' as const, windowsHide: true };
-
-    const checkYtdlp = new Promise<boolean>((res) => {
-      try {
-        const p = spawn(command, [...baseArgs, '--version'], spawnOpts);
-        p.on('close', (code: number | null) => res(code === 0));
-        p.on('error', () => res(false));
-      } catch {
-        res(false);
-      }
-    });
-
-    const checkFfmpeg = new Promise<boolean>((res) => {
-      try {
-        const p = spawn('ffmpeg', ['-version'], spawnOpts);
-        p.on('close', (code: number | null) => res(code === 0));
-        p.on('error', () => res(false));
-      } catch {
-        res(false);
-      }
-    });
-
-    Promise.all([checkYtdlp, checkFfmpeg]).then(([ytdlp, ffmpeg]) => {
-      resolve({ ytdlp, ffmpeg });
-    });
+export async function checkDependencies(): Promise<DependencyStatus> {
+  const checkFfmpeg = new Promise<boolean>((res) => {
+    try {
+      const p = spawn('ffmpeg', ['-version'], { stdio: 'pipe', windowsHide: true });
+      p.on('close', (code: number | null) => res(code === 0));
+      p.on('error', () => res(false));
+    } catch {
+      res(false);
+    }
   });
+
+  const [ytdlp, ffmpeg] = await Promise.all([resolveYtdlpCommand(), checkFfmpeg]);
+  return { ytdlp: ytdlp !== null, ffmpeg };
 }
