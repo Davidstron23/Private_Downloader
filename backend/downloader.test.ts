@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import path from 'path';
-import { buildDownloadArgs, isValidYouTubeUrl, DOWNLOADS_DIR } from './downloader';
+import {
+  buildDownloadArgs,
+  isValidYouTubeUrl,
+  DOWNLOADS_DIR,
+  ytdlpCandidates,
+  findWorkingCommand,
+  type YtdlpCommand,
+} from './downloader';
 
 describe('isValidYouTubeUrl', () => {
   it('acepta enlaces watch, youtu.be, shorts y music', () => {
@@ -91,5 +98,56 @@ describe('buildDownloadArgs', () => {
     expect(args).toContain('-x');
     expect(args[args.indexOf('--audio-format') + 1]).toBe('mp3');
     expect(args).not.toContain('--merge-output-format');
+  });
+});
+
+describe('ytdlpCandidates', () => {
+  it('prueba primero el ejecutable yt-dlp', () => {
+    for (const platform of ['win32', 'linux', 'darwin'] as const) {
+      expect(ytdlpCandidates(platform)[0], platform).toEqual({ command: 'yt-dlp', baseArgs: [] });
+    }
+  });
+
+  it('en Windows añade py al final', () => {
+    const list = ytdlpCandidates('win32');
+    expect(list.map((c) => c.command)).toEqual(['yt-dlp', 'python', 'python3', 'py']);
+    expect(list[list.length - 1]).toEqual({ command: 'py', baseArgs: ['-m', 'yt_dlp'] });
+  });
+
+  it('en linux y darwin no incluye py', () => {
+    for (const platform of ['linux', 'darwin'] as const) {
+      expect(ytdlpCandidates(platform).map((c) => c.command)).toEqual([
+        'yt-dlp',
+        'python',
+        'python3',
+      ]);
+    }
+  });
+});
+
+describe('findWorkingCommand', () => {
+  const a: YtdlpCommand = { command: 'a', baseArgs: [] };
+  const b: YtdlpCommand = { command: 'b', baseArgs: ['-m', 'x'] };
+  const c: YtdlpCommand = { command: 'c', baseArgs: [] };
+
+  it('devuelve el primero si funciona', async () => {
+    expect(await findWorkingCommand([a, b], async () => true)).toBe(a);
+  });
+
+  it('salta los que fallan y devuelve el siguiente que funciona', async () => {
+    expect(await findWorkingCommand([a, b, c], async (x) => x === b)).toBe(b);
+  });
+
+  it('devuelve null si ninguno funciona', async () => {
+    expect(await findWorkingCommand([a, b], async () => false)).toBeNull();
+  });
+
+  it('deja de probar tras el primer acierto', async () => {
+    const probed: string[] = [];
+    await findWorkingCommand([a, b, c], async (x) => {
+      probed.push(x.command);
+      return x === b;
+    });
+    expect(probed).toEqual(['a', 'b']);
   });
 });
