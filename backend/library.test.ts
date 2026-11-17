@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { listLibraryFiles, migrateRootFiles, resolveLibraryPath } from './library';
+import {
+  deleteLibraryFiles,
+  isValidPathList,
+  listLibraryFiles,
+  migrateRootFiles,
+  resolveLibraryPath,
+} from './library';
 
 function write(dir: string, rel: string): void {
   const full = path.join(dir, rel);
@@ -166,5 +172,96 @@ describe('migrateRootFiles', () => {
     expect(migrateRootFiles(dir)).toBe(1);
     expect(fs.readFileSync(path.join(dir, 'Audio', 'a.mp3'), 'utf8')).toBe('viejo');
     expect(fs.readFileSync(path.join(dir, 'Audio', 'a (2).mp3'), 'utf8')).toBe('nuevo');
+  });
+});
+
+describe('deleteLibraryFiles', () => {
+  let dir: string;
+  let outside: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'borrado-'));
+    outside = fs.mkdtempSync(path.join(os.tmpdir(), 'borrado-fuera-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('borra varios ficheros y devuelve sus rutas', () => {
+    write(dir, 'Audio/a.mp3');
+    write(dir, 'Video/b.mp4');
+
+    const result = deleteLibraryFiles(dir, ['Audio/a.mp3', 'Video/b.mp4']);
+
+    expect(result).toEqual({ deleted: ['Audio/a.mp3', 'Video/b.mp4'], failed: [] });
+    expect(fs.existsSync(path.join(dir, 'Audio', 'a.mp3'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'Video', 'b.mp4'))).toBe(false);
+  });
+
+  it('un fichero que no existe va a failed y los demás se borran igualmente', () => {
+    write(dir, 'Audio/a.mp3');
+
+    const result = deleteLibraryFiles(dir, ['Audio/falta.mp3', 'Audio/a.mp3']);
+
+    expect(result.deleted).toEqual(['Audio/a.mp3']);
+    expect(result.failed).toEqual([{ path: 'Audio/falta.mp3', error: 'File not found' }]);
+    expect(fs.existsSync(path.join(dir, 'Audio', 'a.mp3'))).toBe(false);
+  });
+
+  it('rechaza rutas fuera de la biblioteca sin tocar el disco', () => {
+    const fuera = path.join(outside, 'secreto.mp3');
+    fs.writeFileSync(fuera, 'x');
+
+    const result = deleteLibraryFiles(dir, [`../${path.basename(outside)}/secreto.mp3`, fuera]);
+
+    expect(result.deleted).toEqual([]);
+    expect(result.failed.map((f) => f.error)).toEqual(['Access denied', 'Access denied']);
+    expect(fs.existsSync(fuera)).toBe(true);
+  });
+
+  it('rechaza las extensiones que no son de la biblioteca', () => {
+    write(dir, 'Audio/notas.txt');
+
+    const result = deleteLibraryFiles(dir, ['Audio/notas.txt']);
+
+    expect(result.deleted).toEqual([]);
+    expect(result.failed).toEqual([{ path: 'Audio/notas.txt', error: 'Access denied' }]);
+    expect(fs.existsSync(path.join(dir, 'Audio', 'notas.txt'))).toBe(true);
+  });
+
+  it('una ruta repetida se procesa una sola vez', () => {
+    write(dir, 'Audio/a.mp3');
+
+    const result = deleteLibraryFiles(dir, ['Audio/a.mp3', 'Audio/a.mp3']);
+
+    expect(result).toEqual({ deleted: ['Audio/a.mp3'], failed: [] });
+  });
+});
+
+describe('isValidPathList', () => {
+  it('acepta un array de cadenas no vacías', () => {
+    expect(isValidPathList(['Audio/a.mp3', 'Video/b.mp4'])).toBe(true);
+  });
+
+  it('rechaza un array vacío', () => {
+    expect(isValidPathList([])).toBe(false);
+  });
+
+  it('rechaza más de 1000 rutas pero acepta exactamente 1000', () => {
+    expect(isValidPathList(Array(1000).fill('a.mp3'))).toBe(true);
+    expect(isValidPathList(Array(1001).fill('a.mp3'))).toBe(false);
+  });
+
+  it('rechaza lo que no es un array', () => {
+    expect(isValidPathList('Audio/a.mp3')).toBe(false);
+    expect(isValidPathList(undefined)).toBe(false);
+    expect(isValidPathList({ length: 1 })).toBe(false);
+  });
+
+  it('rechaza elementos que no son cadenas o están vacíos', () => {
+    expect(isValidPathList(['a.mp3', 5])).toBe(false);
+    expect(isValidPathList(['a.mp3', ''])).toBe(false);
   });
 });
