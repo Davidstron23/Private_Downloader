@@ -20,7 +20,7 @@ The project already existed when this record was written. This ADR documents the
 
 ## Consequences
 
-- Users need Python with yt-dlp and ffmpeg installed and on the `PATH`, which is the main hurdle for non-technical users. The planned desktop app should bundle both tools to remove it.
+- Users need yt-dlp (the standalone executable, or the Python module with Python) and ffmpeg installed and on the `PATH`, which is the main hurdle for non-technical users. The backend looks for yt-dlp in several ways (the executable, `python -m yt_dlp`, `py -m yt_dlp`) and uses the first that works. The planned desktop app should bundle both tools to remove the hurdle.
 - yt-dlp has to stay up to date, because YouTube changes often and old versions stop working.
 - Keeping backend and frontend in TypeScript means one language and one toolchain across the project.
 - Running only on the user's computer avoids hosting costs, server IP blocks and the legal exposure of downloading on behalf of others.

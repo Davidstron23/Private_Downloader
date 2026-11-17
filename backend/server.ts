@@ -117,7 +117,7 @@ app.get('/api/health', async (req: Request, res: Response) => {
     formats: SUPPORTED_FORMATS,
     downloadsDir: DOWNLOADS_DIR,
     message: !deps.ytdlp
-      ? '⚠️ yt-dlp not found. Run: pip install yt-dlp'
+      ? '⚠️ yt-dlp not found. Install it with pip install yt-dlp or get the yt-dlp executable'
       : !deps.ffmpeg
         ? '⚠️ ffmpeg not found. Install ffmpeg for your OS.'
         : '✅ All dependencies ready!',
