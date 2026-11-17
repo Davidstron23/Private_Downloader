@@ -77,9 +77,20 @@ export class MissingAudioError extends Error {
 }
 
 // -vn (solo en salidas de audio) descarta vídeo y carátulas; -n nunca sobrescribe.
+// -progress pipe:1 emite el avance como clave=valor por stdout.
 export function buildConvertArgs(input: string, output: string, format: string): string[] {
   const noVideo = formatKind(format) === 'audio' ? ['-vn'] : [];
-  return ['-n', '-i', input, ...noVideo, ...CODEC_OPTIONS[format], output];
+  return [
+    '-n',
+    '-i',
+    input,
+    ...noVideo,
+    ...CODEC_OPTIONS[format],
+    '-progress',
+    'pipe:1',
+    '-nostats',
+    output,
+  ];
 }
 
 const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus', '.aac', '.wma'];
@@ -116,10 +127,70 @@ export function isSameFormat(originalName: string, format: string): boolean {
 
 export const CONVERT_FORMATS = Object.keys(OUTPUT_EXTENSIONS);
 
-export function convertFile(input: string, output: string, format: string): Promise<void> {
+// Último out_time_us (microsegundos) de un bloque de salida de -progress, en segundos.
+export function parseProgressTime(text: string): number | null {
+  const matches = [...text.matchAll(/^out_time_us=(.*)$/gm)];
+  if (matches.length === 0) return null;
+  const value = Number(matches[matches.length - 1][1].trim());
+  if (matches[matches.length - 1][1].trim() === '' || !Number.isFinite(value)) return null;
+  return value / 1e6;
+}
+
+export function progressPercent(seconds: number, duration: number | null): number | null {
+  if (duration === null || !Number.isFinite(duration) || duration <= 0) return null;
+  return Math.min(100, Math.max(0, Math.round((seconds / duration) * 100)));
+}
+
+// Salida de ffprobe con la duración en segundos, o N/A.
+export function parseDuration(stdout: string): number | null {
+  const value = Number(stdout.trim());
+  return stdout.trim() !== '' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+// Nunca rechaza: sin duración simplemente no habrá porcentaje.
+export function probeDuration(input: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const proc = spawn(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-show_entries',
+        'format=duration',
+        '-of',
+        'default=noprint_wrappers=1:nokey=1',
+        input,
+      ],
+      { windowsHide: true },
+    );
+    let stdout = '';
+    proc.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    proc.on('error', () => resolve(null));
+    proc.on('close', (code) => resolve(code === 0 ? parseDuration(stdout) : null));
+  });
+}
+
+export function convertFile(
+  input: string,
+  output: string,
+  format: string,
+  onProgress?: (seconds: number) => void,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const proc = spawn('ffmpeg', buildConvertArgs(input, output, format), { windowsHide: true });
     let stderr = '';
+    let pending = '';
+    proc.stdout.on('data', (chunk: Buffer) => {
+      pending += chunk.toString();
+      const end = pending.lastIndexOf('\n');
+      if (end === -1) return;
+      const complete = pending.slice(0, end + 1);
+      pending = pending.slice(end + 1);
+      const seconds = parseProgressTime(complete);
+      if (seconds !== null) onProgress?.(seconds);
+    });
     proc.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString()).slice(-4000);
     });

@@ -16,6 +16,7 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 - Convert audio files from your computer to any of the audio formats; conversions are saved in `downloads/Converted/Audio/`.
 - Convert video files from your computer to MP4, WebM or MKV; conversions are saved in `downloads/Converted/Video/`.
 - Extract the audio of a video into any audio format; the result is saved in `downloads/Converted/Audio/`.
+- Live progress while converting: first the upload of the file, then the conversion itself.
 - Full videos, with picture and sound, as MP4, WebM or MKV.
 - Clean file names: no YouTube ID and no tags like "(Official Video)".
 - Live progress for each download, and a cancel button for the queue.
@@ -95,6 +96,7 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 - Convertir audios de tu ordenador a cualquiera de los formatos de audio; las conversiones se guardan en `downloads/Converted/Audio/`.
 - Extraer el audio de un vídeo a cualquiera de los formatos de audio; el resultado se guarda en `downloads/Converted/Audio/`.
 - Convertir vídeos de tu ordenador a MP4, WebM o MKV; las conversiones se guardan en `downloads/Converted/Video/`.
+- Progreso en directo al convertir: primero la subida del fichero y después la conversión.
 - Vídeos completos, con imagen y sonido, en MP4, WebM o MKV.
 - Nombres de fichero limpios: sin el ID de YouTube ni etiquetas como "(Official Video)".
 - Progreso en directo de cada descarga y botón para cancelar la cola.
