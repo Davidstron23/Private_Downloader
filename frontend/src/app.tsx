@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { classifyLinks } from './utils/fileParser';
+import { downloadDisabledReason } from './ui';
 import StatusBanner from './components/StatusBanner';
 import FormatSelector from './components/FormatSelector';
 import UrlInput from './components/UrlInput';
@@ -64,9 +65,14 @@ export default function App() {
 
   const parsedUrls = classifyLinks(urlText).valid;
   const canStart = parsedUrls.length > 0 && isConnected && !isDownloading;
+  const disabledReason = downloadDisabledReason({
+    connected: isConnected,
+    validCount: parsedUrls.length,
+    downloading: isDownloading,
+  });
 
   return (
-    <div className="noise-bg min-h-screen bg-surface-light-100 dark:bg-surface-900 transition-colors duration-300 relative overflow-hidden">
+    <div className="noise-bg min-h-screen bg-surface-light-100 dark:bg-surface-900 relative overflow-hidden">
       {/* Background effects */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
         {/* Diffused circles - Dark mode */}
@@ -134,45 +140,48 @@ export default function App() {
 
                 <UrlInput urlText={urlText} onUrlTextChange={setUrlText} />
 
-                <div className="flex items-center gap-3">
-                  {!isDownloading ? (
-                    <button
-                      onClick={handleStartDownload}
-                      disabled={!canStart}
-                      className={`
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-3">
+                    {!isDownloading ? (
+                      <button
+                        onClick={handleStartDownload}
+                        disabled={!canStart}
+                        aria-describedby={disabledReason ? 'download-reason' : undefined}
+                        className={`
                     focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                     flex-1 sm:flex-none
                     flex items-center justify-center gap-2
                     px-6 py-3 rounded-lg
                     font-display font-bold text-sm uppercase tracking-wider
-                    transition-all duration-300
+                    transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out
+                    active:scale-[0.97] disabled:active:scale-100
                     ${
                       canStart
-                        ? 'bg-accent-500 dark:bg-accent-500 text-slate-950 hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
+                        ? 'bg-accent-500 dark:bg-accent-500 text-slate-950 hover:bg-accent-600 dark:hover:bg-accent-400 glow-accent-strong shadow-lg shadow-accent-500/30'
                         : 'bg-surface-light-400 dark:bg-surface-700 text-slate-700 dark:text-zinc-400 cursor-not-allowed'
                     }
                   `}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        className="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
                       >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2.5}
-                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                        />
-                      </svg>
-                      Descargar {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleCancel}
-                      className="
+                        <svg
+                          aria-hidden="true"
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2.5}
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                          />
+                        </svg>
+                        Descargar {parsedUrls.length > 0 ? `(${parsedUrls.length})` : ''}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleCancel}
+                        className="
                     focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                     flex-1 sm:flex-none
                     flex items-center justify-center gap-2
@@ -182,31 +191,31 @@ export default function App() {
                     text-red-700 dark:text-danger
                     font-display font-bold text-sm uppercase tracking-wider
                     hover:bg-red-200 dark:hover:bg-danger/20
-                    transition-all duration-300
+                    transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97]
                   "
-                    >
-                      <svg
-                        aria-hidden="true"
-                        className="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
                       >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2.5}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                      Cancelar
-                    </button>
-                  )}
+                        <svg
+                          aria-hidden="true"
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2.5}
+                            d="M6 18L18 6M6 6l12 12"
+                          />
+                        </svg>
+                        Cancelar
+                      </button>
+                    )}
 
-                  {urlText.trim() && !isDownloading && (
-                    <button
-                      onClick={() => setUrlText('')}
-                      className="
+                    {urlText.trim() && !isDownloading && (
+                      <button
+                        onClick={() => setUrlText('')}
+                        className="
                     focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                     p-3 rounded-lg
                     bg-surface-light-200 dark:bg-surface-800
@@ -214,26 +223,32 @@ export default function App() {
                     text-slate-700 dark:text-zinc-400
                     hover:text-slate-900 dark:hover:text-zinc-200
                     hover:border-slate-700 dark:hover:border-surface-600
-                    transition-all duration-200
+                    transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97]
                   "
-                      title="Borrar enlaces"
-                      aria-label="Borrar enlaces"
-                    >
-                      <svg
-                        aria-hidden="true"
-                        className="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
+                        title="Borrar enlaces"
+                        aria-label="Borrar enlaces"
                       >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
-                    </button>
+                        <svg
+                          aria-hidden="true"
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                  {disabledReason && (
+                    <p id="download-reason" className="text-xs text-slate-600 dark:text-zinc-400">
+                      {disabledReason}
+                    </p>
                   )}
                 </div>
               </div>
@@ -243,19 +258,8 @@ export default function App() {
                   downloads={downloads}
                   queueStatus={queueStatus}
                   queueDone={queueDone}
+                  onClear={clearDownloads}
                 />
-                {queueDone && downloads.size > 0 && (
-                  <button
-                    onClick={clearDownloads}
-                    className="
-                  focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 py-2 px-1 -ml-1
-                  mt-3 rounded text-xs font-display text-slate-600 dark:text-zinc-400
-                  hover:text-slate-900 dark:hover:text-zinc-200 transition-colors
-                "
-                  >
-                    Borrar cola
-                  </button>
-                )}
               </div>
             </div>
           )}
@@ -273,7 +277,7 @@ export default function App() {
           )}
         </div>
 
-        <footer className="mt-12 pt-6 border-t-2 border-surface-light-300 dark:border-surface-900 text-center">
+        <footer className="mt-12 pt-6 border-t-2 border-surface-light-300 dark:border-surface-800 text-center">
           <p className="text-xs text-slate-600 dark:text-zinc-400 font-display">
             Private Downloader v1.0 · Solo para uso personal
           </p>

@@ -17,7 +17,7 @@ export default function ThemeToggle() {
         bg-surface-light-200 dark:bg-surface-800
         border border-surface-light-300 dark:border-surface-600
         hover:border-accent-400 dark:hover:border-accent-500/60
-        transition-all duration-300
+        transition-colors duration-150 active:scale-[0.97]
         group
       "
       aria-label={isDark ? 'Activar modo claro' : 'Activar modo oscuro'}
@@ -26,7 +26,7 @@ export default function ThemeToggle() {
       <div
         className={`
         absolute inset-0 rounded-full opacity-0 group-hover:opacity-100
-        transition-opacity duration-300
+        transition-opacity duration-150
         ${isDark ? 'bg-accent-500/5' : 'bg-warn/5'}
       `}
       />
@@ -36,7 +36,7 @@ export default function ThemeToggle() {
         className={`
         absolute left-1 w-5 h-5 rounded-full
         flex items-center justify-center
-        transition-all duration-300 ease-out
+        transition-transform duration-200 ease-out
         ${
           isDark
             ? 'translate-x-7 bg-accent-500 shadow-lg shadow-accent-500/20'
@@ -47,7 +47,7 @@ export default function ThemeToggle() {
         {/* Icon with rotation */}
         <div
           className={`
-          transition-transform duration-500
+          transition-transform duration-200
           ${isDark ? 'rotate-0' : 'rotate-180'}
         `}
         >

@@ -31,21 +31,17 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
       role="status"
       className={`
         flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-lg text-sm
-        transition-all duration-300
         ${
           allGood
-            ? 'bg-accent-200 dark:bg-accent-500/5 border-2 border-accent-600 dark:border dark:border-accent-500/20 text-accent-800 dark:text-accent-400'
+            ? 'bg-white/60 dark:bg-surface-800/50 border border-surface-light-500 dark:border-surface-700 text-slate-800 dark:text-zinc-300'
             : 'bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-red-800 dark:text-red-400'
         }
       `}
     >
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
-          {allGood && (
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-500 opacity-75"></span>
-          )}
           <span
-            className={`relative inline-flex rounded-full h-2.5 w-2.5 ${allGood ? 'bg-accent-500' : 'bg-danger'}`}
+            className={`relative inline-flex rounded-full h-2.5 w-2.5 ${allGood ? 'bg-accent-600 dark:bg-accent-500' : 'bg-danger'}`}
           ></span>
         </span>
         <span>{isConnected ? 'Conectado' : 'Desconectado'}</span>
@@ -55,15 +51,13 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
         |
       </span>
 
-      <span
-        className={
-          deps.ytdlp ? 'text-accent-800 dark:text-accent-500/70' : 'text-red-800 dark:text-red-400'
-        }
-      >
+      <span className={deps.ytdlp ? '' : 'text-red-800 dark:text-red-400'}>
         yt-dlp:{' '}
         {deps.ytdlp ? (
           <>
-            <span aria-hidden="true">✓</span>
+            <span aria-hidden="true" className="text-accent-800 dark:text-accent-400">
+              ✓
+            </span>
             <span className="sr-only">instalado</span>
           </>
         ) : (
@@ -71,15 +65,13 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
         )}
       </span>
 
-      <span
-        className={
-          deps.ffmpeg ? 'text-accent-800 dark:text-accent-500/70' : 'text-red-800 dark:text-red-400'
-        }
-      >
+      <span className={deps.ffmpeg ? '' : 'text-red-800 dark:text-red-400'}>
         ffmpeg:{' '}
         {deps.ffmpeg ? (
           <>
-            <span aria-hidden="true">✓</span>
+            <span aria-hidden="true" className="text-accent-800 dark:text-accent-400">
+              ✓
+            </span>
             <span className="sr-only">instalado</span>
           </>
         ) : (

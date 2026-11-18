@@ -77,36 +77,39 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
     .join(' ');
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <label
-          htmlFor="url-input"
-          className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold"
-        >
-          Enlaces de YouTube
-        </label>
-        <span
-          id={counterId}
-          aria-live="polite"
-          className="text-xs font-display text-accent-800 dark:text-accent-500/70 font-bold"
-        >
-          {valid.length > 0 &&
-            `${valid.length} ${valid.length === 1 ? 'enlace válido' : 'enlaces válidos'}`}
-          {valid.length > 0 && invalid.length > 0 && ' · '}
-          {invalid.length > 0 && (
-            <span className="text-red-800 dark:text-red-400">{invalid.length} no reconocidos</span>
-          )}
-        </span>
-      </div>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor="url-input"
+            className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold"
+          >
+            Enlaces de YouTube
+          </label>
+          <span
+            id={counterId}
+            aria-live="polite"
+            className="text-xs font-display text-accent-800 dark:text-accent-400 font-bold"
+          >
+            {valid.length > 0 &&
+              `${valid.length} ${valid.length === 1 ? 'enlace válido' : 'enlaces válidos'}`}
+            {valid.length > 0 && invalid.length > 0 && ' · '}
+            {invalid.length > 0 && (
+              <span className="text-red-800 dark:text-red-400">
+                {invalid.length} no reconocidos
+              </span>
+            )}
+          </span>
+        </div>
 
-      <textarea
-        id="url-input"
-        aria-describedby={describedBy}
-        value={urlText}
-        onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onUrlTextChange(e.target.value)}
-        placeholder={`Pega aquí los enlaces de YouTube (uno por línea)…\n\nhttps://www.youtube.com/watch?v=...\nhttps://youtu.be/...\nhttps://music.youtube.com/watch?v=...`}
-        rows={6}
-        className="
+        <textarea
+          id="url-input"
+          aria-describedby={describedBy}
+          value={urlText}
+          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onUrlTextChange(e.target.value)}
+          placeholder={`Pega aquí los enlaces de YouTube (uno por línea)…\n\nhttps://www.youtube.com/watch?v=...\nhttps://youtu.be/...\nhttps://music.youtube.com/watch?v=...`}
+          rows={6}
+          className="
           w-full
           bg-white dark:bg-surface-800
           border-2 border-surface-light-500 dark:border dark:border-surface-700
@@ -118,18 +121,19 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
           focus:border-accent-600 dark:focus:border-accent-500/50
           focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/60
           resize-y min-h-[120px]
-          transition-all
+          transition-[border-color,box-shadow] duration-150
           shadow-sm
         "
-      />
+        />
 
-      {invalid.length > 0 && (
-        <p id="url-invalid" className="text-xs text-red-800 dark:text-red-400 break-all">
-          Estas líneas no son enlaces de YouTube y se ignorarán:{' '}
-          <span className="font-mono">{invalidShown.map(truncate).join(' · ')}</span>
-          {invalid.length > MAX_INVALID_SHOWN && ` y ${invalid.length - MAX_INVALID_SHOWN} más`}
-        </p>
-      )}
+        {invalid.length > 0 && (
+          <p id="url-invalid" className="text-xs text-red-800 dark:text-red-400 break-all">
+            Estas líneas no son enlaces de YouTube y se ignorarán:{' '}
+            <span className="font-mono">{invalidShown.map(truncate).join(' · ')}</span>
+            {invalid.length > MAX_INVALID_SHOWN && ` y ${invalid.length - MAX_INVALID_SHOWN} más`}
+          </p>
+        )}
+      </div>
 
       <label
         onDragOver={(e: DragEvent<HTMLLabelElement>) => {
@@ -141,11 +145,11 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
         className={`
           relative flex flex-col items-center justify-center gap-2
           border-2 border-dashed rounded-lg py-4 sm:py-6 px-4
-          cursor-pointer transition-all duration-200
+          cursor-pointer transition-colors duration-150
           focus-within:ring-2 focus-within:ring-accent-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-surface-900
           ${
             isDragOver
-              ? 'border-accent-600 dark:border-accent-500 bg-accent-200 dark:bg-accent-500/5 scale-[1.01]'
+              ? 'border-accent-600 dark:border-accent-500 bg-accent-200 dark:bg-accent-500/5'
               : 'border-surface-light-500 dark:border-surface-700 hover:border-accent-500 dark:hover:border-surface-600 bg-slate-50 dark:bg-surface-900/50'
           }
         `}
@@ -196,7 +200,7 @@ export default function UrlInput({ urlText, onUrlTextChange }: UrlInputProps) {
       {fileInfo && (
         <div
           role="status"
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-accent-200 dark:bg-accent-500/5 border-2 border-accent-600 dark:border dark:border-accent-500/20 text-sm"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-accent-50 dark:bg-accent-500/5 border-2 border-accent-600/40 dark:border dark:border-accent-500/20 text-sm"
         >
           <svg
             aria-hidden="true"

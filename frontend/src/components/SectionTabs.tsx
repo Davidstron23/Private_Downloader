@@ -36,7 +36,7 @@ export default function SectionTabs({ active, onChange }: SectionTabsProps) {
             onKeyDown={(e) => handleKeyDown(e, id)}
             className={`
               -mb-0.5 px-4 py-3 text-sm font-display font-semibold cursor-pointer
-              border-b-2 rounded-t-lg transition-colors
+              border-b-2 rounded-t-lg transition-colors duration-150 active:scale-[0.97]
               focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500
               ${
                 selected

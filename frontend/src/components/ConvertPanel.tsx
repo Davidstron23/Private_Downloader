@@ -8,6 +8,8 @@ import {
   showExtractHint,
 } from '../formats';
 import { ConvertEvent, parseNdjson } from '../ndjson';
+import { formatSize } from '../size';
+import { convertDisabledReason } from '../ui';
 import FormatSelector from './FormatSelector';
 import ProgressBar from './ProgressBar';
 
@@ -18,11 +20,6 @@ interface ConvertPanelProps {
 interface ConvertResult {
   filename: string;
   path: string;
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
@@ -46,6 +43,12 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     setError(null);
     setFile(chosen);
     setFormat((current) => formatForKind(current, kind));
+  };
+
+  const removeFile = (): void => {
+    setFile(null);
+    setResult(null);
+    setError(null);
   };
 
   const handleDrop = (e: DragEvent<HTMLLabelElement>): void => {
@@ -142,6 +145,10 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   const selectedKind = file ? fileKind(file.name) : null;
   const isConverting = phase !== 'idle';
   const canConvert = file !== null && !isConverting;
+  const disabledReason = convertDisabledReason({
+    hasFile: file !== null,
+    converting: isConverting,
+  });
 
   return (
     <div className="flex flex-col gap-5">
@@ -155,11 +162,11 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
         className={`
           relative flex flex-col items-center justify-center gap-2
           border-2 border-dashed rounded-lg py-4 sm:py-6 px-4
-          cursor-pointer transition-all duration-200
+          cursor-pointer transition-colors duration-150
           focus-within:ring-2 focus-within:ring-accent-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-surface-900
           ${
             isDragOver
-              ? 'border-accent-600 dark:border-accent-500 bg-accent-200 dark:bg-accent-500/5 scale-[1.01]'
+              ? 'border-accent-600 dark:border-accent-500 bg-accent-200 dark:bg-accent-500/5'
               : 'border-surface-light-500 dark:border-surface-700 hover:border-accent-500 dark:hover:border-surface-600 bg-slate-50 dark:bg-surface-900/50'
           }
         `}
@@ -186,10 +193,13 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
               'Suelta el fichero aquí'
             ) : (
               <>
-                <span className="sm:hidden">Toca para elegir un audio o un vídeo</span>
+                <span className="sm:hidden">
+                  {file ? 'Cambiar fichero' : 'Toca para elegir un audio o un vídeo'}
+                </span>
                 <span className="hidden sm:inline">
-                  Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para
-                  elegirlo
+                  {file
+                    ? 'Cambiar fichero (arrastra otro o haz clic para elegirlo)'
+                    : 'Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para elegirlo'}
                 </span>
               </>
             )}
@@ -207,9 +217,26 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
       </label>
 
       {file && (
-        <p className="text-sm text-slate-800 dark:text-zinc-300 break-all">
-          <strong>{file.name}</strong> · {formatSize(file.size)}
-        </p>
+        <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-sm">
+          <span
+            className="min-w-0 flex-1 truncate font-medium text-slate-900 dark:text-zinc-200"
+            title={file.name}
+          >
+            {file.name}
+          </span>
+          <span className="shrink-0 text-xs text-slate-600 dark:text-zinc-400 tabular-nums">
+            {formatSize(file.size)}
+          </span>
+          <button
+            type="button"
+            aria-label="Quitar fichero"
+            onClick={removeFile}
+            disabled={isConverting}
+            className="shrink-0 min-h-11 sm:min-h-0 px-3 sm:py-1.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-zinc-300 border-2 border-surface-light-500 dark:border dark:border-surface-700 hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Quitar
+          </button>
+        </div>
       )}
 
       <div className="flex flex-col gap-1">
@@ -227,29 +254,33 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
         )}
       </div>
 
-      <div>
+      <div className="flex flex-col gap-1.5">
         <button
           type="button"
           onClick={handleConvert}
           disabled={!canConvert}
+          aria-busy={isConverting}
+          aria-describedby={disabledReason ? 'convert-reason' : undefined}
           className={`
             w-full sm:w-auto px-6 py-3 rounded-lg
             focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
             font-display font-bold text-sm uppercase tracking-wider
-            transition-all duration-300
+            transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out
+            active:scale-[0.97] disabled:active:scale-100
             ${
               canConvert
-                ? 'bg-accent-500 text-slate-950 hover:bg-accent-400 glow-accent-strong hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-accent-500/30'
+                ? 'bg-accent-500 text-slate-950 hover:bg-accent-400 glow-accent-strong shadow-lg shadow-accent-500/30'
                 : 'bg-surface-light-400 dark:bg-surface-700 text-slate-700 dark:text-zinc-400 cursor-not-allowed'
             }
           `}
         >
-          {phase === 'uploading'
-            ? 'Subiendo…'
-            : phase === 'converting'
-              ? 'Convirtiendo…'
-              : 'Convertir'}
+          Convertir
         </button>
+        {disabledReason && (
+          <p id="convert-reason" className="text-xs text-slate-600 dark:text-zinc-400">
+            {disabledReason}
+          </p>
+        )}
       </div>
 
       {isConverting && (
@@ -262,16 +293,39 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
       {result && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-accent-200 dark:bg-accent-500/5 border-2 border-accent-600 dark:border dark:border-accent-500/20 text-sm text-accent-800 dark:text-accent-400/80"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-accent-50 dark:bg-accent-500/5 border-2 border-accent-600/40 dark:border dark:border-accent-500/20 text-sm text-accent-800 dark:text-accent-400/80"
         >
           <span>
             Convertido: <strong className="break-all">{result.filename}</strong>
           </span>
           <a
             href={`/api/download?path=${encodeURIComponent(result.path)}`}
-            className="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900"
+            download
+            className="
+              inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-0 px-3 sm:py-1.5 rounded-md
+              bg-accent-200 dark:bg-accent-500/10
+              text-accent-800 dark:text-accent-500
+              text-xs font-display font-semibold
+              hover:bg-accent-300 dark:hover:bg-accent-500/20
+              transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] border border-accent-500 dark:border-transparent
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
+            "
           >
-            Descargar
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+              />
+            </svg>
+            Guardar fichero
           </a>
         </div>
       )}

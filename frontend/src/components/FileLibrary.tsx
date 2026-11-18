@@ -13,6 +13,8 @@ import {
   type LibrarySort,
 } from '../library';
 import ConfirmDialog from './ConfirmDialog';
+import Select from './Select';
+import { bulkDeleteMessage, selectAllLabel } from '../ui';
 
 interface FileItem {
   filename: string;
@@ -42,6 +44,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
   const [loadError, setLoadError] = useState<boolean>(false);
   const [retryTick, setRetryTick] = useState<number>(0);
@@ -49,7 +52,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   // Dónde poner el foco cuando la lista cambie tras un borrado
   const pendingFocus = useRef<{ index: number } | 'heading' | null>(null);
   const retryButtonClass =
-    'px-3 py-2 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 transition-colors';
+    'px-3 py-2 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   // Solo cuentan los seleccionados que siguen en la lista (p. ej. tras recargarla)
   const selectedPaths = files.filter((f) => selected.has(f.path)).map((f) => f.path);
 
@@ -89,6 +92,13 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     return () => cancelAnimationFrame(frame);
   }, [files]);
 
+  // El aviso de borrado desaparece solo pasados unos segundos
+  useEffect(() => {
+    if (!bulkNotice) return;
+    const timer = setTimeout(() => setBulkNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [bulkNotice]);
+
   const retryLoad = (): void => {
     setLoading(true);
     setLoadError(false);
@@ -97,6 +107,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
   const deleteFile = async (file: FileItem): Promise<void> => {
     setBulkError(null);
+    setBulkNotice(null);
     try {
       const res = await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
         method: 'DELETE',
@@ -125,12 +136,14 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const resetSelection = (): void => {
     setSelected(new Set());
     setBulkError(null);
+    setBulkNotice(null);
   };
 
   const deleteSelected = async (): Promise<void> => {
     const paths = selectedPaths;
     setBulkDeleting(true);
     setBulkError(null);
+    setBulkNotice(null);
     try {
       const res = await fetch('/api/files/delete', {
         method: 'POST',
@@ -149,6 +162,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       if (gone.size > 0) pendingFocus.current = 'heading';
       setFiles((prev) => prev.filter((f) => !gone.has(f.path)));
       setSelected((prev) => new Set([...prev].filter((p) => !gone.has(p))));
+      if (gone.size > 0) setBulkNotice(bulkDeleteMessage(gone.size));
       const k = result.failed.filter((f) => !gone.has(f.path)).length;
       if (k > 0)
         setBulkError(
@@ -251,24 +265,24 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     focus:outline-none
     focus:border-accent-600 dark:focus:border-accent-500/50
     focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/60
-    transition-all shadow-sm
+    transition-[border-color,box-shadow] duration-150 shadow-sm
   `;
   const pageButtonClass =
-    'px-3 py-2.5 sm:py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-colors';
+    'px-3 py-2.5 sm:py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   const dangerButtonClass =
-    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-red-700 dark:border-danger text-red-800 dark:text-danger shadow-sm hover:bg-red-100 dark:hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:focus-visible:ring-danger disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-red-700 dark:border-danger text-red-800 dark:text-danger shadow-sm hover:bg-red-100 dark:hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:focus-visible:ring-danger disabled:opacity-50 disabled:cursor-not-allowed transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   const checkboxClass =
     'w-4 h-4 flex-shrink-0 cursor-pointer accent-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1';
   // Iconos de fila siempre visibles: slate-600 (7.6:1 sobre blanco) / zinc-400 (7:1 sobre surface-900)
   const iconButtonClass =
-    'inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 p-2 rounded-md text-slate-600 dark:text-zinc-400 focus:outline-none focus-visible:ring-2 transition-colors';
+    'inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 p-2 rounded-md text-slate-600 dark:text-zinc-400 focus:outline-none focus-visible:ring-2 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   const filteredPaths = filtered.map((f) => f.path);
   const selection = selectionState(selected, filteredPaths);
   const labelClass =
     'text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold';
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h2
           id="library-heading"
@@ -284,8 +298,8 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
       {loadError && loadErrorBlock}
 
-      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-row">
-        <div className="flex flex-col gap-1 col-span-2 sm:flex-1">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:flex sm:flex-row">
+        <div className="flex flex-col gap-1.5 col-span-2 sm:flex-1">
           <label htmlFor="library-search" className={labelClass}>
             Buscar
           </label>
@@ -302,11 +316,11 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             className={fieldClass}
           />
         </div>
-        <div className="flex flex-col gap-1 sm:w-32">
+        <div className="flex flex-col gap-1.5 sm:w-32">
           <label htmlFor="library-kind" className={labelClass}>
             Tipo
           </label>
-          <select
+          <Select
             id="library-kind"
             value={kind}
             onChange={(e) => {
@@ -314,18 +328,17 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               setPage(1);
               resetSelection();
             }}
-            className={`${fieldClass} cursor-pointer`}
           >
             <option value="all">Todos</option>
             <option value="audio">Audio</option>
             <option value="video">Vídeo</option>
-          </select>
+          </Select>
         </div>
-        <div className="flex flex-col gap-1 sm:w-32">
+        <div className="flex flex-col gap-1.5 sm:w-32">
           <label htmlFor="library-format" className={labelClass}>
             Formato
           </label>
-          <select
+          <Select
             id="library-format"
             value={activeFormat}
             onChange={(e) => {
@@ -333,7 +346,6 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               setPage(1);
               resetSelection();
             }}
-            className={`${fieldClass} cursor-pointer`}
           >
             <option value="all">Todos</option>
             {formats.map((f) => (
@@ -341,20 +353,19 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 {f.toUpperCase()}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="flex flex-col gap-1 col-span-2 sm:col-span-1 sm:w-44">
+        <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1 sm:w-44">
           <label htmlFor="library-sort" className={labelClass}>
             Ordenar por
           </label>
-          <select
+          <Select
             id="library-sort"
             value={sort}
             onChange={(e) => {
               setSort(e.target.value as LibrarySort);
               setPage(1);
             }}
-            className={`${fieldClass} cursor-pointer`}
           >
             <option value="newest">Más recientes</option>
             <option value="oldest">Más antiguos</option>
@@ -362,7 +373,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             <option value="name-desc">Nombre Z-A</option>
             <option value="largest">Más grandes</option>
             <option value="smallest">Más pequeños</option>
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -374,7 +385,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-accent-800 dark:text-accent-500 underline underline-offset-2 hover:bg-accent-200 dark:hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-colors"
+            className="mt-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-accent-800 dark:text-accent-500 underline underline-offset-2 hover:bg-accent-200 dark:hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100"
           >
             Quitar filtros
           </button>
@@ -389,40 +400,50 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             ref={(el) => {
               if (el) el.indeterminate = selection === 'some';
             }}
-            onChange={(e) => setSelected(setAllSelected(selected, filteredPaths, e.target.checked))}
+            onChange={(e) => {
+              setBulkNotice(null);
+              setSelected(setAllSelected(selected, filteredPaths, e.target.checked));
+            }}
             className={checkboxClass}
           />
-          {`Seleccionar los ${filtered.length} resultados`}
+          {selectAllLabel(filtered.length, totalPages)}
         </label>
       )}
 
-      {selectedPaths.length > 0 && (
-        <div
-          role="region"
-          aria-label="Acciones de selección"
-          className="flex flex-wrap items-center gap-3 rounded-lg bg-white dark:bg-surface-900 border-2 border-surface-light-500 dark:border dark:border-surface-700 shadow-sm px-4 py-2"
-        >
-          <span className="text-sm font-semibold text-slate-900 dark:text-zinc-200">
-            {selectedPaths.length} {selectedPaths.length === 1 ? 'seleccionado' : 'seleccionados'}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPendingDelete({ type: 'bulk' })}
-            disabled={bulkDeleting}
-            className={dangerButtonClass}
+      {/* Altura reservada: la barra de acciones no empuja la lista al aparecer */}
+      <div className="min-h-[3.25rem]">
+        {selectedPaths.length > 0 && (
+          <div
+            role="region"
+            aria-label="Acciones de selección"
+            className="flex flex-wrap items-center gap-3 rounded-lg bg-white dark:bg-surface-900 border-2 border-surface-light-500 dark:border dark:border-surface-700 shadow-sm px-4 py-2"
           >
-            Borrar seleccionados
-          </button>
-          <button
-            type="button"
-            onClick={resetSelection}
-            disabled={bulkDeleting}
-            className={pageButtonClass}
-          >
-            Quitar selección
-          </button>
+            <span className="text-sm font-semibold text-slate-900 dark:text-zinc-200">
+              {selectedPaths.length} {selectedPaths.length === 1 ? 'seleccionado' : 'seleccionados'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPendingDelete({ type: 'bulk' })}
+              disabled={bulkDeleting}
+              aria-busy={bulkDeleting}
+              className={dangerButtonClass}
+            >
+              {bulkDeleting ? 'Borrando…' : 'Borrar seleccionados'}
+            </button>
+            <button
+              type="button"
+              onClick={resetSelection}
+              disabled={bulkDeleting}
+              className={pageButtonClass}
+            >
+              Quitar selección
+            </button>
+          </div>
+        )}
+        <div role="status" className="text-sm font-semibold text-accent-800 dark:text-accent-400">
+          {bulkNotice}
         </div>
-      )}
+      </div>
 
       {bulkError && (
         <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-400">
@@ -434,23 +455,28 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         {pageItems.map((file) => (
           <div
             key={file.path}
-            className="
+            className={`
               flex items-center gap-3
-              bg-white dark:bg-surface-900
-              hover:bg-surface-light-200 dark:hover:bg-surface-800
-              border-2 border-surface-light-500 dark:border dark:border-surface-700
-              hover:border-accent-600 dark:hover:border-surface-600
+              border-2 dark:border
               shadow-sm
               rounded-lg px-4 py-3
-              transition-all duration-200
-            "
+              transition-colors duration-150
+              ${
+                selected.has(file.path)
+                  ? 'bg-accent-50 dark:bg-accent-500/5 border-accent-600 dark:border-accent-500/40'
+                  : 'bg-white dark:bg-surface-900 hover:bg-surface-light-200 dark:hover:bg-surface-800 border-surface-light-500 dark:border-surface-700 hover:border-accent-600 dark:hover:border-surface-600'
+              }
+            `}
           >
             <label className="flex items-center justify-center p-3.5 -m-3.5 sm:p-1 sm:-m-1 cursor-pointer">
               <input
                 type="checkbox"
                 aria-label={`Seleccionar ${file.filename}`}
                 checked={selected.has(file.path)}
-                onChange={() => setSelected(toggleSelected(selected, file.path))}
+                onChange={() => {
+                  setBulkNotice(null);
+                  setSelected(toggleSelected(selected, file.path));
+                }}
                 className={checkboxClass}
               />
             </label>
@@ -495,8 +521,8 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 href={`/api/download?path=${encodeURIComponent(file.path)}`}
                 download
                 className={`${iconButtonClass} hover:bg-accent-200 dark:hover:bg-accent-500/10 hover:text-accent-800 dark:hover:text-accent-400 focus-visible:ring-accent-500`}
-                aria-label={`Descargar ${file.filename}`}
-                title={`Descargar ${file.filename}`}
+                aria-label={`Guardar ${file.filename}`}
+                title={`Guardar ${file.filename}`}
               >
                 <svg
                   className="w-4 h-4"
@@ -574,25 +600,24 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           ) : (
             <div />
           )}
-          <div className="flex flex-col gap-1 sm:w-32">
+          <div className="flex flex-col gap-1.5 sm:w-32">
             <label htmlFor="library-page-size" className={labelClass}>
               Por página
             </label>
-            <select
+            <Select
               id="library-page-size"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className={`${fieldClass} cursor-pointer`}
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
                   {size}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       )}

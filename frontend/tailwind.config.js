@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
+  future: { hoverOnlyWhenSupported: true },
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
@@ -50,8 +51,13 @@ export default {
         'bounce-subtle': 'bounceSubtle 0.5s ease-out',
         'glow-pulse': 'glowPulse 2s ease-in-out infinite',
         'wave-slow': 'waveSlow 8s ease-in-out infinite',
+        indeterminate: 'indeterminate 1.2s ease-in-out infinite',
       },
       keyframes: {
+        indeterminate: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(300%)' },
+        },
         slideUp: {
           '0%': { transform: 'translateY(10px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },

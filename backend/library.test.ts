@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import {
   deleteLibraryFiles,
+  formatBytes,
   isValidPathList,
   listLibraryFiles,
   migrateRootFiles,
@@ -263,5 +264,26 @@ describe('isValidPathList', () => {
   it('rechaza elementos que no son cadenas o están vacíos', () => {
     expect(isValidPathList(['a.mp3', 5])).toBe(false);
     expect(isValidPathList(['a.mp3', ''])).toBe(false);
+  });
+});
+
+describe('formatBytes', () => {
+  it('usa B para tamaños pequeños', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1)).toBe('1 B');
+    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(1023)).toBe('1023 B');
+  });
+
+  it('pasa a KB, MB y GB con hasta dos decimales', () => {
+    expect(formatBytes(1024)).toBe('1 KB');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(1024 * 1024)).toBe('1 MB');
+    expect(formatBytes(5.25 * 1024 * 1024)).toBe('5.25 MB');
+    expect(formatBytes(1024 ** 3)).toBe('1 GB');
+  });
+
+  it('no se sale de la última unidad', () => {
+    expect(formatBytes(1024 ** 4)).toBe('1024 GB');
   });
 });
