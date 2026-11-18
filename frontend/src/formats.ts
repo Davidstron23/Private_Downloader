@@ -29,14 +29,14 @@ export const FORMATS: FormatOption[] = [
     value: 'flac',
     label: 'FLAC',
     desc: 'Sin pérdida, archivos grandes',
-    tag: 'Sin pérdida',
+    tag: null,
     kind: 'audio',
   },
   {
     value: 'wav',
     label: 'WAV',
     desc: 'Sin comprimir, máxima calidad',
-    tag: 'Sin pérdida',
+    tag: null,
     kind: 'audio',
   },
   { value: 'mp4', label: 'MP4', desc: 'Vídeo con imagen y sonido', tag: null, kind: 'video' },
@@ -49,6 +49,15 @@ export const FORMATS: FormatOption[] = [
     kind: 'video',
   },
 ];
+
+// Texto de la opción del selector: "MP3 (recomendado) — Universal…". La etiqueta va primero
+// y se omite si la descripción ya la dice (p. ej. «Sin pérdida» en FLAC).
+export function formatOptionLabel(format: FormatOption): string {
+  const tag = format.tag;
+  const redundant = tag !== null && format.desc.toLowerCase().includes(tag.toLowerCase());
+  const name = tag && !redundant ? `${format.label} (${tag.toLowerCase()})` : format.label;
+  return `${name} — ${format.desc}`;
+}
 
 export function formatsOfKind(kind: FormatKind): FormatOption[] {
   return FORMATS.filter((f) => f.kind === kind);

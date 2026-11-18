@@ -10,8 +10,11 @@ interface StatusBannerProps {
 export default function StatusBanner({ isConnected, serverStatus }: StatusBannerProps) {
   if (!serverStatus) {
     return (
-      <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-50 dark:bg-surface-800 border-2 border-orange-500 dark:border-surface-700 text-sm">
-        <span className="relative flex h-2.5 w-2.5">
+      <div
+        role="status"
+        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-50 dark:bg-surface-800 border-2 border-orange-500 dark:border-surface-700 text-sm"
+      >
+        <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warn opacity-75"></span>
           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-warn"></span>
         </span>
@@ -25,6 +28,7 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
 
   return (
     <div
+      role="status"
       className={`
         flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-lg text-sm
         transition-all duration-300
@@ -36,7 +40,7 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
       `}
     >
       <div className="flex items-center gap-2">
-        <span className="relative flex h-2.5 w-2.5">
+        <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
           {allGood && (
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-500 opacity-75"></span>
           )}
@@ -47,14 +51,24 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
         <span>{isConnected ? 'Conectado' : 'Desconectado'}</span>
       </div>
 
-      <span className="text-surface-light-400 dark:text-surface-600">|</span>
+      <span aria-hidden="true" className="text-surface-light-400 dark:text-surface-600">
+        |
+      </span>
 
       <span
         className={
           deps.ytdlp ? 'text-accent-800 dark:text-accent-500/70' : 'text-red-800 dark:text-red-400'
         }
       >
-        yt-dlp: {deps.ytdlp ? '✓' : '✗ no encontrado'}
+        yt-dlp:{' '}
+        {deps.ytdlp ? (
+          <>
+            <span aria-hidden="true">✓</span>
+            <span className="sr-only">instalado</span>
+          </>
+        ) : (
+          '✗ no encontrado'
+        )}
       </span>
 
       <span
@@ -62,7 +76,15 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
           deps.ffmpeg ? 'text-accent-800 dark:text-accent-500/70' : 'text-red-800 dark:text-red-400'
         }
       >
-        ffmpeg: {deps.ffmpeg ? '✓' : '✗ no encontrado'}
+        ffmpeg:{' '}
+        {deps.ffmpeg ? (
+          <>
+            <span aria-hidden="true">✓</span>
+            <span className="sr-only">instalado</span>
+          </>
+        ) : (
+          '✗ no encontrado'
+        )}
       </span>
 
       {!deps.ytdlp && (

@@ -86,7 +86,14 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
       </div>
 
       {data.phase !== 'error' && data.phase !== 'invalid' && (
-        <div className="relative h-1.5 bg-surface-light-300 dark:bg-surface-700 rounded-full overflow-hidden">
+        <div
+          role="progressbar"
+          aria-label={`Progreso de ${data.title || data.url}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(percent)}
+          className="relative h-1.5 bg-surface-light-300 dark:bg-surface-700 rounded-full overflow-hidden"
+        >
           <div
             className={`
               absolute left-0 top-0 h-full rounded-full
@@ -120,9 +127,16 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
               text-xs font-display font-semibold
               hover:bg-accent-300 dark:hover:bg-accent-500/20
               transition-colors border border-accent-500 dark:border-transparent
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
             "
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -140,7 +154,7 @@ function DownloadItemCard({ data }: { data: DownloadItem }) {
 
       {(data.phase === 'error' || data.phase === 'invalid') && (
         <p className="text-xs text-red-700 dark:text-red-400 mt-2 line-clamp-2">
-          {data.error || 'Error desconocido'}
+          {data.error || 'No se pudo descargar este enlace'}
         </p>
       )}
     </div>
@@ -155,19 +169,21 @@ export default function DownloadQueue({ downloads, queueStatus, queueDone }: Dow
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
+        <h2 className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
           Cola de descargas
-        </h3>
-        {queueStatus && (
-          <span className="text-xs font-display text-accent-800 dark:text-accent-500/70 font-bold">
-            {queueStatus.completed}/{queueStatus.total} completados
-          </span>
-        )}
-        {queueDone && (
-          <span className="text-xs font-display text-accent-800 dark:text-accent-500 font-bold">
-            ✓ Descargas terminadas
-          </span>
-        )}
+        </h2>
+        <div aria-live="polite" className="flex items-center gap-3">
+          {queueStatus && (
+            <span className="text-xs font-display text-accent-800 dark:text-accent-500/70 font-bold">
+              {queueStatus.completed}/{queueStatus.total} completados
+            </span>
+          )}
+          {queueDone && (
+            <span className="text-xs font-display text-accent-800 dark:text-accent-500 font-bold">
+              <span aria-hidden="true">✓ </span>Descargas terminadas
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">

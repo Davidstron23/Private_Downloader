@@ -1,4 +1,4 @@
-import { useRef, useState, DragEvent, ChangeEvent } from 'react';
+import { useState, DragEvent, ChangeEvent } from 'react';
 import {
   CONVERTIBLE_EXTENSIONS,
   allowedKindsFor,
@@ -33,7 +33,6 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   const [percent, setPercent] = useState<number | null>(null);
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const chooseFile = (chosen: File | undefined): void => {
     if (!chosen) return;
@@ -49,7 +48,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     setFormat((current) => formatForKind(current, kind));
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>): void => {
+  const handleDrop = (e: DragEvent<HTMLLabelElement>): void => {
     e.preventDefault();
     setIsDragOver(false);
     chooseFile(e.dataTransfer.files[0]);
@@ -135,24 +134,29 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
     xhr.send(body);
   };
 
+  // Al pasar sobre un hijo del área no se considera que se haya salido de ella
+  const handleDragLeave = (e: DragEvent<HTMLLabelElement>): void => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragOver(false);
+  };
+
   const selectedKind = file ? fileKind(file.name) : null;
   const isConverting = phase !== 'idle';
   const canConvert = file !== null && !isConverting;
 
   return (
     <div className="flex flex-col gap-5">
-      <div
-        onDragOver={(e: DragEvent<HTMLDivElement>) => {
+      <label
+        onDragOver={(e: DragEvent<HTMLLabelElement>) => {
           e.preventDefault();
           setIsDragOver(true);
         }}
-        onDragLeave={() => setIsDragOver(false)}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
         className={`
           relative flex flex-col items-center justify-center gap-2
-          border-2 border-dashed rounded-lg py-8 px-4
+          border-2 border-dashed rounded-lg py-4 sm:py-6 px-4
           cursor-pointer transition-all duration-200
+          focus-within:ring-2 focus-within:ring-accent-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-surface-900
           ${
             isDragOver
               ? 'border-accent-600 dark:border-accent-500 bg-accent-200 dark:bg-accent-500/5 scale-[1.01]'
@@ -161,6 +165,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
         `}
       >
         <svg
+          aria-hidden="true"
           className={`w-8 h-8 ${isDragOver ? 'text-accent-600 dark:text-accent-400' : 'text-slate-600 dark:text-zinc-400'} transition-colors`}
           fill="none"
           viewBox="0 0 24 24"
@@ -177,22 +182,29 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
           <p
             className={`text-sm font-medium ${isDragOver ? 'text-accent-700 dark:text-accent-400' : 'text-slate-700 dark:text-zinc-400'}`}
           >
-            {isDragOver
-              ? 'Suelta el fichero aquí'
-              : 'Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para elegirlo'}
+            {isDragOver ? (
+              'Suelta el fichero aquí'
+            ) : (
+              <>
+                <span className="sm:hidden">Toca para elegir un audio o un vídeo</span>
+                <span className="hidden sm:inline">
+                  Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para
+                  elegirlo
+                </span>
+              </>
+            )}
           </p>
-          <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
+          <p className="hidden sm:block text-xs text-slate-600 dark:text-zinc-400 mt-1">
             {CONVERTIBLE_EXTENSIONS.join(', ')}
           </p>
         </div>
         <input
-          ref={fileInputRef}
           type="file"
           accept={CONVERTIBLE_EXTENSIONS.join(',')}
           onChange={handleFileSelect}
-          className="hidden"
+          className="sr-only"
         />
-      </div>
+      </label>
 
       {file && (
         <p className="text-sm text-slate-800 dark:text-zinc-300 break-all">
@@ -222,6 +234,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
           disabled={!canConvert}
           className={`
             w-full sm:w-auto px-6 py-3 rounded-lg
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
             font-display font-bold text-sm uppercase tracking-wider
             transition-all duration-300
             ${
@@ -256,7 +269,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
           </span>
           <a
             href={`/api/download?path=${encodeURIComponent(result.path)}`}
-            className="underline font-semibold"
+            className="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900"
           >
             Descargar
           </a>

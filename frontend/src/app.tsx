@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSocket } from './hooks/useSocket';
-import { parseTextForUrls } from './utils/fileParser';
+import { classifyLinks } from './utils/fileParser';
 import StatusBanner from './components/StatusBanner';
 import FormatSelector from './components/FormatSelector';
 import UrlInput from './components/UrlInput';
@@ -51,7 +51,7 @@ export default function App() {
   }
 
   const handleStartDownload = (): void => {
-    const urls = parseTextForUrls(urlText);
+    const urls = classifyLinks(urlText).valid;
     if (urls.length === 0) return;
     setIsDownloading(true);
     startDownload(urls, format);
@@ -62,7 +62,7 @@ export default function App() {
     setIsDownloading(false);
   };
 
-  const parsedUrls = parseTextForUrls(urlText);
+  const parsedUrls = classifyLinks(urlText).valid;
   const canStart = parsedUrls.length > 0 && isConnected && !isDownloading;
 
   return (
@@ -86,9 +86,10 @@ export default function App() {
       <div className="relative z-10 max-w-2xl mx-auto px-4 py-8 sm:py-12">
         <header className="mb-8 sm:mb-10">
           <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-accent-200 dark:bg-accent-500/10 border-2 border-accent-600 dark:border-accent-400/20 flex items-center justify-center glow-accent">
                 <svg
+                  aria-hidden="true"
                   className="w-5 h-5 text-accent-700 dark:text-accent-400"
                   fill="none"
                   viewBox="0 0 24 24"
@@ -102,12 +103,14 @@ export default function App() {
                   />
                 </svg>
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-zinc-100 tracking-tight">
                   Private Downloader
                 </h1>
                 <p className="text-xs text-slate-600 dark:text-zinc-400 font-display">
-                  Sin anuncios · Sin rastreo · Tu música, tus reglas
+                  <span className="whitespace-nowrap">Sin anuncios</span> ·{' '}
+                  <span className="whitespace-nowrap">Sin rastreo</span> ·{' '}
+                  <span className="whitespace-nowrap">Tu música, tus reglas</span>
                 </p>
               </div>
             </div>
@@ -137,6 +140,7 @@ export default function App() {
                       onClick={handleStartDownload}
                       disabled={!canStart}
                       className={`
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                     flex-1 sm:flex-none
                     flex items-center justify-center gap-2
                     px-6 py-3 rounded-lg
@@ -150,6 +154,7 @@ export default function App() {
                   `}
                     >
                       <svg
+                        aria-hidden="true"
                         className="w-4 h-4"
                         fill="none"
                         viewBox="0 0 24 24"
@@ -168,6 +173,7 @@ export default function App() {
                     <button
                       onClick={handleCancel}
                       className="
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                     flex-1 sm:flex-none
                     flex items-center justify-center gap-2
                     px-6 py-3 rounded-lg
@@ -180,6 +186,7 @@ export default function App() {
                   "
                     >
                       <svg
+                        aria-hidden="true"
                         className="w-4 h-4"
                         fill="none"
                         viewBox="0 0 24 24"
@@ -200,6 +207,7 @@ export default function App() {
                     <button
                       onClick={() => setUrlText('')}
                       className="
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                     p-3 rounded-lg
                     bg-surface-light-200 dark:bg-surface-800
                     border-2 border-surface-light-500 dark:border-surface-700
@@ -212,6 +220,7 @@ export default function App() {
                       aria-label="Borrar enlaces"
                     >
                       <svg
+                        aria-hidden="true"
                         className="w-4 h-4"
                         fill="none"
                         viewBox="0 0 24 24"
@@ -239,7 +248,8 @@ export default function App() {
                   <button
                     onClick={clearDownloads}
                     className="
-                  mt-3 text-xs font-display text-slate-600 dark:text-zinc-400
+                  focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 py-2 px-1 -ml-1
+                  mt-3 rounded text-xs font-display text-slate-600 dark:text-zinc-400
                   hover:text-slate-900 dark:hover:text-zinc-200 transition-colors
                 "
                   >

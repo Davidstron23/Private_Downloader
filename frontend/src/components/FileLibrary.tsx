@@ -43,7 +43,13 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [retryTick, setRetryTick] = useState<number>(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  // Dónde poner el foco cuando la lista cambie tras un borrado
+  const pendingFocus = useRef<{ index: number } | 'heading' | null>(null);
+  const retryButtonClass =
+    'px-3 py-2 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 transition-colors';
   // Solo cuentan los seleccionados que siguen en la lista (p. ej. tras recargarla)
   const selectedPaths = files.filter((f) => selected.has(f.path)).map((f) => f.path);
 
@@ -51,23 +57,57 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     const fetchFiles = async (): Promise<void> => {
       try {
         const res = await fetch('/api/files');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: FileItem[] = await res.json();
         setFiles(data);
+        setLoadError(false);
       } catch (err) {
         console.error('Failed to fetch files:', err);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
     };
 
     fetchFiles();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, retryTick]);
+
+  // Tras borrar, el foco pasa a la fila vecina (o al título si no queda ninguna en la página).
+  // Se espera un frame: el <dialog> nativo devuelve el foco al cerrarse y lo pisaría.
+  useEffect(() => {
+    const request = pendingFocus.current;
+    if (!request) return;
+    pendingFocus.current = null;
+    const frame = requestAnimationFrame(() => {
+      const buttons = rootRef.current?.querySelectorAll<HTMLButtonElement>('[data-row-delete]');
+      if (request === 'heading' || !buttons || buttons.length === 0) {
+        document.getElementById('library-heading')?.focus();
+        return;
+      }
+      buttons[Math.min(request.index, buttons.length - 1)].focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [files]);
+
+  const retryLoad = (): void => {
+    setLoading(true);
+    setLoadError(false);
+    setRetryTick((tick) => tick + 1);
+  };
 
   const deleteFile = async (file: FileItem): Promise<void> => {
+    setBulkError(null);
     try {
-      await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
+      const res = await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
         method: 'DELETE',
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Posición de la fila en pantalla, para devolver el foco a su vecina
+      const buttons = Array.from(
+        rootRef.current?.querySelectorAll<HTMLButtonElement>('[data-row-delete]') ?? [],
+      );
+      const index = buttons.findIndex((b) => b.dataset.path === file.path);
+      pendingFocus.current = buttons.length <= 1 || index === -1 ? 'heading' : { index };
       setFiles((prev) => prev.filter((f) => f.path !== file.path));
       setSelected((prev) => {
         if (!prev.has(file.path)) return prev;
@@ -77,6 +117,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       });
     } catch (err) {
       console.error('Failed to delete file:', err);
+      setBulkError(`No se pudo borrar «${file.filename}»`);
     }
   };
 
@@ -105,6 +146,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         ...result.deleted,
         ...result.failed.filter((f) => f.error === 'File not found').map((f) => f.path),
       ]);
+      if (gone.size > 0) pendingFocus.current = 'heading';
       setFiles((prev) => prev.filter((f) => !gone.has(f.path)));
       setSelected((prev) => new Set([...prev].filter((p) => !gone.has(p))));
       const k = result.failed.filter((f) => !gone.has(f.path)).length;
@@ -135,9 +177,22 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     );
   }
 
+  const loadErrorBlock = (
+    <div role="alert" className="flex flex-col items-center gap-2 py-6 text-center">
+      <p className="text-sm font-semibold text-red-800 dark:text-red-400">
+        No se pudo cargar la biblioteca
+      </p>
+      <button type="button" onClick={retryLoad} className={retryButtonClass}>
+        Reintentar
+      </button>
+    </div>
+  );
+
+  if (files.length === 0 && loadError) return loadErrorBlock;
+
   if (files.length === 0) {
     return (
-      <div className="text-center py-8">
+      <div id="library-heading" tabIndex={-1} className="text-center py-8 outline-none">
         <svg
           className="w-12 h-12 mx-auto text-slate-500 dark:text-zinc-400 mb-3"
           aria-hidden="true"
@@ -180,7 +235,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
   const goToPage = (target: number): void => {
     setPage(target);
-    rootRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    rootRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
   };
 
   const fieldClass = `
@@ -192,18 +250,18 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     placeholder:text-slate-600 dark:placeholder:text-zinc-400
     focus:outline-none
     focus:border-accent-600 dark:focus:border-accent-500/50
-    focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
+    focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/60
     transition-all shadow-sm
   `;
   const pageButtonClass =
-    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-colors';
+    'px-3 py-2.5 sm:py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-colors';
   const dangerButtonClass =
     'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-red-700 dark:border-danger text-red-800 dark:text-danger shadow-sm hover:bg-red-100 dark:hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:focus-visible:ring-danger disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
   const checkboxClass =
     'w-4 h-4 flex-shrink-0 cursor-pointer accent-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1';
   // Iconos de fila siempre visibles: slate-600 (7.6:1 sobre blanco) / zinc-400 (7:1 sobre surface-900)
   const iconButtonClass =
-    'p-2 rounded-md text-slate-600 dark:text-zinc-400 focus:outline-none focus-visible:ring-2 transition-colors';
+    'inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 p-2 rounded-md text-slate-600 dark:text-zinc-400 focus:outline-none focus-visible:ring-2 transition-colors';
   const filteredPaths = filtered.map((f) => f.path);
   const selection = selectionState(selected, filteredPaths);
   const labelClass =
@@ -212,16 +270,22 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   return (
     <div ref={rootRef} className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
+        <h2
+          id="library-heading"
+          tabIndex={-1}
+          className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold outline-none"
+        >
           Biblioteca
-        </h3>
+        </h2>
         <span aria-live="polite" className="text-xs text-slate-700 dark:text-zinc-400 font-bold">
           {libraryCounterText(filtered.length, files.length)}
         </span>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex flex-col gap-1 sm:flex-1">
+      {loadError && loadErrorBlock}
+
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-row">
+        <div className="flex flex-col gap-1 col-span-2 sm:flex-1">
           <label htmlFor="library-search" className={labelClass}>
             Buscar
           </label>
@@ -279,7 +343,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1 sm:w-44">
+        <div className="flex flex-col gap-1 col-span-2 sm:col-span-1 sm:w-44">
           <label htmlFor="library-sort" className={labelClass}>
             Ordenar por
           </label>
@@ -318,7 +382,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       )}
 
       {filtered.length > 0 && (
-        <label className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer w-fit">
+        <label className="flex items-center gap-2 py-3 -my-1.5 sm:py-0 sm:my-0 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer w-fit">
           <input
             type="checkbox"
             checked={selection === 'all'}
@@ -381,13 +445,15 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               transition-all duration-200
             "
           >
-            <input
-              type="checkbox"
-              aria-label={`Seleccionar ${file.filename}`}
-              checked={selected.has(file.path)}
-              onChange={() => setSelected(toggleSelected(selected, file.path))}
-              className={checkboxClass}
-            />
+            <label className="flex items-center justify-center p-3.5 -m-3.5 sm:p-1 sm:-m-1 cursor-pointer">
+              <input
+                type="checkbox"
+                aria-label={`Seleccionar ${file.filename}`}
+                checked={selected.has(file.path)}
+                onChange={() => setSelected(toggleSelected(selected, file.path))}
+                className={checkboxClass}
+              />
+            </label>
 
             <div className="flex-shrink-0 w-8 h-8 rounded-md bg-accent-200 dark:bg-accent-500/10 border-2 border-accent-600 dark:border dark:border-accent-500/20 flex items-center justify-center">
               <svg
@@ -449,6 +515,8 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               </a>
               <button
                 type="button"
+                data-row-delete
+                data-path={file.path}
                 onClick={() => setPendingDelete({ type: 'single', file })}
                 className={`${iconButtonClass} hover:bg-red-200 dark:hover:bg-danger/10 hover:text-red-800 dark:hover:text-red-400 focus-visible:ring-red-600 dark:focus-visible:ring-danger`}
                 aria-label={`Borrar ${file.filename}`}

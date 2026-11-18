@@ -7,6 +7,8 @@ import {
   formatForKind,
   allowedKindsFor,
   showExtractHint,
+  formatOptionLabel,
+  FORMATS,
 } from './formats';
 
 describe('allowedKindsFor', () => {
@@ -92,5 +94,22 @@ describe('showExtractHint', () => {
     expect(showExtractHint('audio', 'video')).toBe(false);
     expect(showExtractHint(null, 'video')).toBe(false);
     expect(showExtractHint(null, 'audio')).toBe(false);
+  });
+});
+
+describe('formatOptionLabel', () => {
+  const find = (value: string) => FORMATS.find((f) => f.value === value)!;
+
+  it('pone la etiqueta entre paréntesis tras el nombre', () => {
+    expect(formatOptionLabel(find('mp3'))).toBe('MP3 (recomendado) — Universal, funciona en todo');
+  });
+
+  it('sin etiqueta no deja espacios ni corchetes sobrantes', () => {
+    expect(formatOptionLabel(find('opus'))).toBe('Opus — Moderno, mejor calidad/tamaño');
+  });
+
+  it('no repite una etiqueta que ya aparece en la descripción', () => {
+    expect(formatOptionLabel(find('flac'))).toBe('FLAC — Sin pérdida, archivos grandes');
+    expect(formatOptionLabel(find('wav'))).toBe('WAV — Sin comprimir, máxima calidad');
   });
 });
