@@ -34,6 +34,15 @@ export function selectAllLabel(count: number, totalPages: number): string {
   return totalPages > 1 ? `${base} (todas las páginas)` : base;
 }
 
+// Variante corta de selectAllLabel para pantallas estrechas
+export function selectAllShortLabel(count: number): string {
+  return `Seleccionar todo (${count})`;
+}
+
+export function selectedCountLabel(count: number): string {
+  return count === 1 ? '1 seleccionado' : `${count} seleccionados`;
+}
+
 // La transición de la barra solo tiene sentido al avanzar; al retroceder (cambio de fase) salta
 export function shouldAnimateBar(previous: number, next: number): boolean {
   return next >= previous;

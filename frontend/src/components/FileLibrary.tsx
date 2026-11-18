@@ -14,7 +14,7 @@ import {
 } from '../library';
 import ConfirmDialog from './ConfirmDialog';
 import Select from './Select';
-import { bulkDeleteMessage, selectAllLabel } from '../ui';
+import { bulkDeleteMessage, selectAllLabel, selectAllShortLabel, selectedCountLabel } from '../ui';
 
 interface FileItem {
   filename: string;
@@ -260,7 +260,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     bg-white dark:bg-surface-800
     border-2 border-surface-light-500 dark:border dark:border-surface-700
     text-slate-900 dark:text-zinc-200 text-sm font-medium
-    rounded-lg px-3 py-2
+    rounded-lg px-4 py-2.5
     placeholder:text-slate-600 dark:placeholder:text-zinc-400
     focus:outline-none
     focus:border-accent-600 dark:focus:border-accent-500/50
@@ -393,57 +393,83 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       )}
 
       {filtered.length > 0 && (
-        <label className="flex items-center gap-2 py-3 -my-1.5 sm:py-0 sm:my-0 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer w-fit">
-          <input
-            type="checkbox"
-            checked={selection === 'all'}
-            ref={(el) => {
-              if (el) el.indeterminate = selection === 'some';
-            }}
-            onChange={(e) => {
-              setBulkNotice(null);
-              setSelected(setAllSelected(selected, filteredPaths, e.target.checked));
-            }}
-            className={checkboxClass}
-          />
-          {selectAllLabel(filtered.length, totalPages)}
-        </label>
-      )}
-
-      {/* Altura reservada: la barra de acciones no empuja la lista al aparecer */}
-      <div className="min-h-[3.25rem]">
-        {selectedPaths.length > 0 && (
-          <div
-            role="region"
-            aria-label="Acciones de selección"
-            className="flex flex-wrap items-center gap-3 rounded-lg bg-white dark:bg-surface-900 border-2 border-surface-light-500 dark:border dark:border-surface-700 shadow-sm px-4 py-2"
-          >
-            <span className="text-sm font-semibold text-slate-900 dark:text-zinc-200">
-              {selectedPaths.length} {selectedPaths.length === 1 ? 'seleccionado' : 'seleccionados'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPendingDelete({ type: 'bulk' })}
-              disabled={bulkDeleting}
-              aria-busy={bulkDeleting}
-              className={dangerButtonClass}
+        // Una sola fila: seleccionar todo a la izquierda y, a la derecha, las acciones o el aviso.
+        // La altura mínima evita que la lista salte al aparecer la selección.
+        <div className="flex flex-nowrap items-center justify-between gap-2 min-h-11">
+          <label className="flex min-w-0 items-center gap-2 py-3 -my-1.5 sm:py-0 sm:my-0 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={selection === 'all'}
+              ref={(el) => {
+                if (el) el.indeterminate = selection === 'some';
+              }}
+              onChange={(e) => {
+                setBulkNotice(null);
+                setSelected(setAllSelected(selected, filteredPaths, e.target.checked));
+              }}
+              // Nombre accesible estable aunque el texto visible cambie con la selección
+              aria-label={selectAllLabel(filtered.length, totalPages)}
+              aria-describedby={selectedPaths.length > 0 ? 'library-selected-count' : undefined}
+              className={checkboxClass}
+            />
+            {selectedPaths.length > 0 ? (
+              <span id="library-selected-count" className="min-w-0 truncate font-semibold">
+                {selectedCountLabel(selectedPaths.length)}
+              </span>
+            ) : (
+              <span className="min-w-0 truncate">
+                <span className="sm:hidden">{selectAllShortLabel(filtered.length)}</span>
+                <span className="hidden sm:inline">
+                  {selectAllLabel(filtered.length, totalPages)}
+                </span>
+              </span>
+            )}
+          </label>
+          <div className="flex shrink-0 items-center justify-end">
+            {selectedPaths.length > 0 && (
+              <div
+                role="region"
+                aria-label="Acciones de selección"
+                className="flex items-center gap-2 sm:gap-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete({ type: 'bulk' })}
+                  disabled={bulkDeleting}
+                  aria-busy={bulkDeleting}
+                  aria-label="Borrar seleccionados"
+                  className={`${dangerButtonClass} min-h-11 sm:min-h-0`}
+                >
+                  {bulkDeleting ? (
+                    'Borrando…'
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Borrar</span>
+                      <span className="hidden sm:inline">Borrar seleccionados</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetSelection}
+                  disabled={bulkDeleting}
+                  aria-label="Quitar selección"
+                  className={`${pageButtonClass} min-h-11 sm:min-h-0`}
+                >
+                  <span className="sm:hidden">Quitar</span>
+                  <span className="hidden sm:inline">Quitar selección</span>
+                </button>
+              </div>
+            )}
+            <div
+              role="status"
+              className="max-w-[40vw] truncate text-sm font-semibold text-accent-800 dark:text-accent-400 sm:max-w-none"
             >
-              {bulkDeleting ? 'Borrando…' : 'Borrar seleccionados'}
-            </button>
-            <button
-              type="button"
-              onClick={resetSelection}
-              disabled={bulkDeleting}
-              className={pageButtonClass}
-            >
-              Quitar selección
-            </button>
+              {bulkNotice}
+            </div>
           </div>
-        )}
-        <div role="status" className="text-sm font-semibold text-accent-800 dark:text-accent-400">
-          {bulkNotice}
         </div>
-      </div>
+      )}
 
       {bulkError && (
         <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-400">

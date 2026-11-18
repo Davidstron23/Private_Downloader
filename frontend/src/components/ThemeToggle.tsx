@@ -8,7 +8,6 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      aria-pressed={isDark}
       className="
         relative shrink-0 flex items-center justify-center
         before:absolute before:-inset-2 before:content-['']

@@ -5,6 +5,8 @@ import {
   formatPercent,
   bulkDeleteMessage,
   selectAllLabel,
+  selectAllShortLabel,
+  selectedCountLabel,
   shouldAnimateBar,
 } from './ui';
 
@@ -65,6 +67,19 @@ describe('selectAllLabel', () => {
   it('avisa de todas las páginas solo si hay más de una', () => {
     expect(selectAllLabel(10, 1)).toBe('Seleccionar los 10 resultados');
     expect(selectAllLabel(60, 3)).toBe('Seleccionar los 60 resultados (todas las páginas)');
+  });
+});
+
+describe('selectAllShortLabel', () => {
+  it('es la variante corta para móvil', () => {
+    expect(selectAllShortLabel(112)).toBe('Seleccionar todo (112)');
+  });
+});
+
+describe('selectedCountLabel', () => {
+  it('concuerda en singular y plural', () => {
+    expect(selectedCountLabel(1)).toBe('1 seleccionado');
+    expect(selectedCountLabel(4)).toBe('4 seleccionados');
   });
 });
 
