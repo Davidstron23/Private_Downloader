@@ -13,14 +13,14 @@ export const FORMATS: FormatOption[] = [
     value: 'mp3',
     label: 'MP3',
     desc: 'Universal, funciona en todo',
-    tag: 'Recommended',
+    tag: 'Recomendado',
     kind: 'audio',
   },
   {
     value: 'ogg',
     label: 'OGG Vorbis',
     desc: 'Popular en videojuegos y mods',
-    tag: 'For mods',
+    tag: 'Para mods',
     kind: 'audio',
   },
   { value: 'opus', label: 'Opus', desc: 'Moderno, mejor calidad/tamaño', tag: null, kind: 'audio' },
@@ -29,14 +29,14 @@ export const FORMATS: FormatOption[] = [
     value: 'flac',
     label: 'FLAC',
     desc: 'Sin pérdida, archivos grandes',
-    tag: 'Lossless',
+    tag: null,
     kind: 'audio',
   },
   {
     value: 'wav',
     label: 'WAV',
     desc: 'Sin comprimir, máxima calidad',
-    tag: 'Lossless',
+    tag: null,
     kind: 'audio',
   },
   { value: 'mp4', label: 'MP4', desc: 'Vídeo con imagen y sonido', tag: null, kind: 'video' },
@@ -49,6 +49,15 @@ export const FORMATS: FormatOption[] = [
     kind: 'video',
   },
 ];
+
+// Texto de la opción del selector: "MP3 (recomendado) — Universal…". La etiqueta va primero
+// y se omite si la descripción ya la dice (p. ej. «Sin pérdida» en FLAC).
+export function formatOptionLabel(format: FormatOption): string {
+  const tag = format.tag;
+  const redundant = tag !== null && format.desc.toLowerCase().includes(tag.toLowerCase());
+  const name = tag && !redundant ? `${format.label} (${tag.toLowerCase()})` : format.label;
+  return `${name} — ${format.desc}`;
+}
 
 export function formatsOfKind(kind: FormatKind): FormatOption[] {
   return FORMATS.filter((f) => f.kind === kind);
@@ -86,4 +95,9 @@ export function allowedKindsFor(kind: FormatKind | null): FormatKind[] {
 // Si el formato elegido no es del tipo del fichero, vuelve al formato por defecto del tipo.
 export function formatForKind(format: string, kind: FormatKind): string {
   return kindOf(format) === kind ? format : defaultFormat(kind);
+}
+
+// La pista de extracción solo tiene sentido si el fichero es un vídeo y el destino sigue siendo vídeo.
+export function showExtractHint(fileKind: FormatKind | null, outputKind: FormatKind): boolean {
+  return fileKind === 'video' && outputKind === 'video';
 }

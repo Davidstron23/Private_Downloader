@@ -8,6 +8,7 @@ import {
   toggleSelected,
   selectionState,
   setAllSelected,
+  libraryCounterText,
 } from './library';
 
 const files = [
@@ -246,5 +247,22 @@ describe('setAllSelected', () => {
     const original = new Set(['a']);
     setAllSelected(original, ['b'], true);
     expect([...original]).toEqual(['a']);
+  });
+});
+
+describe('libraryCounterText', () => {
+  it('sin filtrar (o sin quitar nada) muestra solo el total', () => {
+    expect(libraryCounterText(111, 111)).toBe('111 ficheros');
+    expect(libraryCounterText(0, 0)).toBe('0 ficheros');
+  });
+
+  it('usa el singular con un solo fichero', () => {
+    expect(libraryCounterText(1, 1)).toBe('1 fichero');
+  });
+
+  it('si el filtro quita ficheros muestra N de M', () => {
+    expect(libraryCounterText(3, 111)).toBe('3 de 111 ficheros');
+    expect(libraryCounterText(0, 111)).toBe('0 de 111 ficheros');
+    expect(libraryCounterText(0, 1)).toBe('0 de 1 fichero');
   });
 });

@@ -7,10 +7,14 @@ import {
   setAllSelected,
   sortLibrary,
   toggleSelected,
+  libraryCounterText,
   PAGE_SIZES,
   type KindFilter,
   type LibrarySort,
 } from '../library';
+import ConfirmDialog from './ConfirmDialog';
+import Select from './Select';
+import { bulkDeleteMessage, selectAllLabel, selectAllShortLabel, selectedCountLabel } from '../ui';
 
 interface FileItem {
   filename: string;
@@ -21,6 +25,8 @@ interface FileItem {
   createdAt: string;
   kind: 'audio' | 'video';
 }
+
+type PendingDelete = { type: 'single'; file: FileItem } | { type: 'bulk' } | null;
 
 interface FileLibraryProps {
   refreshTrigger: number;
@@ -38,7 +44,15 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [retryTick, setRetryTick] = useState<number>(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  // Dónde poner el foco cuando la lista cambie tras un borrado
+  const pendingFocus = useRef<{ index: number } | 'heading' | null>(null);
+  const retryButtonClass =
+    'px-3 py-2 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   // Solo cuentan los seleccionados que siguen en la lista (p. ej. tras recargarla)
   const selectedPaths = files.filter((f) => selected.has(f.path)).map((f) => f.path);
 
@@ -46,25 +60,65 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     const fetchFiles = async (): Promise<void> => {
       try {
         const res = await fetch('/api/files');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: FileItem[] = await res.json();
         setFiles(data);
+        setLoadError(false);
       } catch (err) {
         console.error('Failed to fetch files:', err);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
     };
 
     fetchFiles();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, retryTick]);
+
+  // Tras borrar, el foco pasa a la fila vecina (o al título si no queda ninguna en la página).
+  // Se espera un frame: el <dialog> nativo devuelve el foco al cerrarse y lo pisaría.
+  useEffect(() => {
+    const request = pendingFocus.current;
+    if (!request) return;
+    pendingFocus.current = null;
+    const frame = requestAnimationFrame(() => {
+      const buttons = rootRef.current?.querySelectorAll<HTMLButtonElement>('[data-row-delete]');
+      if (request === 'heading' || !buttons || buttons.length === 0) {
+        document.getElementById('library-heading')?.focus();
+        return;
+      }
+      buttons[Math.min(request.index, buttons.length - 1)].focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [files]);
+
+  // El aviso de borrado desaparece solo pasados unos segundos
+  useEffect(() => {
+    if (!bulkNotice) return;
+    const timer = setTimeout(() => setBulkNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [bulkNotice]);
+
+  const retryLoad = (): void => {
+    setLoading(true);
+    setLoadError(false);
+    setRetryTick((tick) => tick + 1);
+  };
 
   const deleteFile = async (file: FileItem): Promise<void> => {
-    if (!window.confirm(`Delete ${file.filename}?`)) return;
-
+    setBulkError(null);
+    setBulkNotice(null);
     try {
-      await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
+      const res = await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
         method: 'DELETE',
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Posición de la fila en pantalla, para devolver el foco a su vecina
+      const buttons = Array.from(
+        rootRef.current?.querySelectorAll<HTMLButtonElement>('[data-row-delete]') ?? [],
+      );
+      const index = buttons.findIndex((b) => b.dataset.path === file.path);
+      pendingFocus.current = buttons.length <= 1 || index === -1 ? 'heading' : { index };
       setFiles((prev) => prev.filter((f) => f.path !== file.path));
       setSelected((prev) => {
         if (!prev.has(file.path)) return prev;
@@ -74,6 +128,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       });
     } catch (err) {
       console.error('Failed to delete file:', err);
+      setBulkError(`No se pudo borrar «${file.filename}»`);
     }
   };
 
@@ -81,16 +136,14 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const resetSelection = (): void => {
     setSelected(new Set());
     setBulkError(null);
+    setBulkNotice(null);
   };
 
   const deleteSelected = async (): Promise<void> => {
     const paths = selectedPaths;
-    const n = paths.length;
-    if (!window.confirm(`¿Borrar ${n} ${n === 1 ? 'fichero' : 'ficheros'}? No se puede deshacer.`))
-      return;
-
     setBulkDeleting(true);
     setBulkError(null);
+    setBulkNotice(null);
     try {
       const res = await fetch('/api/files/delete', {
         method: 'POST',
@@ -106,8 +159,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         ...result.deleted,
         ...result.failed.filter((f) => f.error === 'File not found').map((f) => f.path),
       ]);
+      if (gone.size > 0) pendingFocus.current = 'heading';
       setFiles((prev) => prev.filter((f) => !gone.has(f.path)));
       setSelected((prev) => new Set([...prev].filter((p) => !gone.has(p))));
+      if (gone.size > 0) setBulkNotice(bulkDeleteMessage(gone.size));
       const k = result.failed.filter((f) => !gone.has(f.path)).length;
       if (k > 0)
         setBulkError(
@@ -121,19 +176,40 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     }
   };
 
+  const confirmDelete = (): void => {
+    const pending = pendingDelete;
+    setPendingDelete(null);
+    if (pending?.type === 'single') void deleteFile(pending.file);
+    else if (pending?.type === 'bulk') void deleteSelected();
+  };
+
   if (loading) {
     return (
-      <div className="text-center py-8 text-slate-600 dark:text-zinc-600 text-sm font-medium">
-        Loading files...
+      <div className="text-center py-8 text-slate-600 dark:text-zinc-400 text-sm font-medium">
+        Cargando ficheros…
       </div>
     );
   }
 
+  const loadErrorBlock = (
+    <div role="alert" className="flex flex-col items-center gap-2 py-6 text-center">
+      <p className="text-sm font-semibold text-red-800 dark:text-red-400">
+        No se pudo cargar la biblioteca
+      </p>
+      <button type="button" onClick={retryLoad} className={retryButtonClass}>
+        Reintentar
+      </button>
+    </div>
+  );
+
+  if (files.length === 0 && loadError) return loadErrorBlock;
+
   if (files.length === 0) {
     return (
-      <div className="text-center py-8">
+      <div id="library-heading" tabIndex={-1} className="text-center py-8 outline-none">
         <svg
-          className="w-12 h-12 mx-auto text-slate-400 dark:text-zinc-700 mb-3"
+          className="w-12 h-12 mx-auto text-slate-500 dark:text-zinc-400 mb-3"
+          aria-hidden="true"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -145,9 +221,11 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
           />
         </svg>
-        <p className="text-slate-600 dark:text-zinc-600 text-sm font-medium">No files yet</p>
-        <p className="text-slate-500 dark:text-zinc-700 text-xs mt-1">
-          Downloaded audio will appear here
+        <p className="text-slate-700 dark:text-zinc-300 text-sm font-medium">
+          Todavía no hay ficheros
+        </p>
+        <p className="text-slate-600 dark:text-zinc-400 text-xs mt-1">
+          Aquí aparecerá lo que descargues o conviertas
         </p>
       </div>
     );
@@ -160,7 +238,6 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const sorted = sortLibrary(filtered, sort);
   // currentPage es la página ya ajustada al rango válido (p. ej. tras borrar la última)
   const { items: pageItems, page: currentPage, totalPages } = paginate(sorted, page, pageSize);
-  const filtersActive = query.trim() !== '' || kind !== 'all' || activeFormat !== 'all';
 
   const clearFilters = (): void => {
     setQuery('');
@@ -172,7 +249,10 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
   const goToPage = (target: number): void => {
     setPage(target);
-    rootRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    rootRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
   };
 
   const fieldClass = `
@@ -180,39 +260,46 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     bg-white dark:bg-surface-800
     border-2 border-surface-light-500 dark:border dark:border-surface-700
     text-slate-900 dark:text-zinc-200 text-sm font-medium
-    rounded-lg px-3 py-2
-    placeholder:text-slate-500 dark:placeholder:text-zinc-600
+    rounded-lg px-4 py-2.5
+    placeholder:text-slate-600 dark:placeholder:text-zinc-400
     focus:outline-none
     focus:border-accent-600 dark:focus:border-accent-500/50
-    focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
-    transition-all shadow-sm
+    focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/60
+    transition-[border-color,box-shadow] duration-150 shadow-sm
   `;
   const pageButtonClass =
-    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-colors';
+    'px-3 py-2.5 sm:py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 shadow-sm hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-surface-800 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   const dangerButtonClass =
-    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-red-700 dark:border-danger text-red-800 dark:text-danger shadow-sm hover:bg-red-100 dark:hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:focus-visible:ring-danger disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+    'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-surface-800 border-2 border-red-700 dark:border-danger text-red-800 dark:text-danger shadow-sm hover:bg-red-100 dark:hover:bg-danger/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:focus-visible:ring-danger disabled:opacity-50 disabled:cursor-not-allowed transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   const checkboxClass =
     'w-4 h-4 flex-shrink-0 cursor-pointer accent-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1';
+  // Iconos de fila siempre visibles: slate-600 (7.6:1 sobre blanco) / zinc-400 (7:1 sobre surface-900)
+  const iconButtonClass =
+    'inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 p-2 rounded-md text-slate-600 dark:text-zinc-400 focus:outline-none focus-visible:ring-2 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
   const filteredPaths = filtered.map((f) => f.path);
   const selection = selectionState(selected, filteredPaths);
   const labelClass =
-    'text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold';
+    'text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold';
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
-          Library
-        </h3>
-        <span aria-live="polite" className="text-xs text-slate-700 dark:text-zinc-600 font-bold">
-          {filtersActive
-            ? `${filtered.length} de ${files.length} ficheros`
-            : `${files.length} ${files.length === 1 ? 'fichero' : 'ficheros'}`}
+        <h2
+          id="library-heading"
+          tabIndex={-1}
+          className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold outline-none"
+        >
+          Biblioteca
+        </h2>
+        <span aria-live="polite" className="text-xs text-slate-700 dark:text-zinc-400 font-bold">
+          {libraryCounterText(filtered.length, files.length)}
         </span>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex flex-col gap-1 sm:flex-1">
+      {loadError && loadErrorBlock}
+
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:flex sm:flex-row">
+        <div className="flex flex-col gap-1.5 col-span-2 sm:flex-1">
           <label htmlFor="library-search" className={labelClass}>
             Buscar
           </label>
@@ -229,11 +316,11 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             className={fieldClass}
           />
         </div>
-        <div className="flex flex-col gap-1 sm:w-32">
+        <div className="flex flex-col gap-1.5 sm:w-32">
           <label htmlFor="library-kind" className={labelClass}>
             Tipo
           </label>
-          <select
+          <Select
             id="library-kind"
             value={kind}
             onChange={(e) => {
@@ -241,18 +328,17 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               setPage(1);
               resetSelection();
             }}
-            className={`${fieldClass} cursor-pointer`}
           >
             <option value="all">Todos</option>
             <option value="audio">Audio</option>
             <option value="video">Vídeo</option>
-          </select>
+          </Select>
         </div>
-        <div className="flex flex-col gap-1 sm:w-32">
+        <div className="flex flex-col gap-1.5 sm:w-32">
           <label htmlFor="library-format" className={labelClass}>
             Formato
           </label>
-          <select
+          <Select
             id="library-format"
             value={activeFormat}
             onChange={(e) => {
@@ -260,7 +346,6 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               setPage(1);
               resetSelection();
             }}
-            className={`${fieldClass} cursor-pointer`}
           >
             <option value="all">Todos</option>
             {formats.map((f) => (
@@ -268,20 +353,19 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 {f.toUpperCase()}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="flex flex-col gap-1 sm:w-44">
+        <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1 sm:w-44">
           <label htmlFor="library-sort" className={labelClass}>
             Ordenar por
           </label>
-          <select
+          <Select
             id="library-sort"
             value={sort}
             onChange={(e) => {
               setSort(e.target.value as LibrarySort);
               setPage(1);
             }}
-            className={`${fieldClass} cursor-pointer`}
           >
             <option value="newest">Más recientes</option>
             <option value="oldest">Más antiguos</option>
@@ -289,19 +373,19 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
             <option value="name-desc">Nombre Z-A</option>
             <option value="largest">Más grandes</option>
             <option value="smallest">Más pequeños</option>
-          </select>
+          </Select>
         </div>
       </div>
 
       {filtered.length === 0 && (
         <div className="text-center py-6">
-          <p className="text-slate-600 dark:text-zinc-500 text-sm font-medium">
+          <p className="text-slate-600 dark:text-zinc-400 text-sm font-medium">
             Ningún fichero coincide con la búsqueda
           </p>
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-accent-800 dark:text-accent-500 underline underline-offset-2 hover:bg-accent-200 dark:hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-colors"
+            className="mt-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-accent-800 dark:text-accent-500 underline underline-offset-2 hover:bg-accent-200 dark:hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100"
           >
             Quitar filtros
           </button>
@@ -309,45 +393,81 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       )}
 
       {filtered.length > 0 && (
-        <label className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer w-fit">
-          <input
-            type="checkbox"
-            checked={selection === 'all'}
-            ref={(el) => {
-              if (el) el.indeterminate = selection === 'some';
-            }}
-            onChange={(e) => setSelected(setAllSelected(selected, filteredPaths, e.target.checked))}
-            className={checkboxClass}
-          />
-          {`Seleccionar los ${filtered.length} resultados`}
-        </label>
-      )}
-
-      {selectedPaths.length > 0 && (
-        <div
-          role="region"
-          aria-label="Acciones de selección"
-          className="flex flex-wrap items-center gap-3 rounded-lg bg-white dark:bg-surface-900 border-2 border-surface-light-500 dark:border dark:border-surface-700 shadow-sm px-4 py-2"
-        >
-          <span className="text-sm font-semibold text-slate-900 dark:text-zinc-200">
-            {selectedPaths.length} {selectedPaths.length === 1 ? 'seleccionado' : 'seleccionados'}
-          </span>
-          <button
-            type="button"
-            onClick={deleteSelected}
-            disabled={bulkDeleting}
-            className={dangerButtonClass}
-          >
-            Borrar seleccionados
-          </button>
-          <button
-            type="button"
-            onClick={resetSelection}
-            disabled={bulkDeleting}
-            className={pageButtonClass}
-          >
-            Quitar selección
-          </button>
+        // Una sola fila: seleccionar todo a la izquierda y, a la derecha, las acciones o el aviso.
+        // La altura mínima evita que la lista salte al aparecer la selección.
+        <div className="flex flex-nowrap items-center justify-between gap-2 min-h-11">
+          <label className="flex min-w-0 items-center gap-2 py-3 -my-1.5 sm:py-0 sm:my-0 text-sm font-medium text-slate-800 dark:text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={selection === 'all'}
+              ref={(el) => {
+                if (el) el.indeterminate = selection === 'some';
+              }}
+              onChange={(e) => {
+                setBulkNotice(null);
+                setSelected(setAllSelected(selected, filteredPaths, e.target.checked));
+              }}
+              // Nombre accesible estable aunque el texto visible cambie con la selección
+              aria-label={selectAllLabel(filtered.length, totalPages)}
+              aria-describedby={selectedPaths.length > 0 ? 'library-selected-count' : undefined}
+              className={checkboxClass}
+            />
+            {selectedPaths.length > 0 ? (
+              <span id="library-selected-count" className="min-w-0 truncate font-semibold">
+                {selectedCountLabel(selectedPaths.length)}
+              </span>
+            ) : (
+              <span className="min-w-0 truncate">
+                <span className="sm:hidden">{selectAllShortLabel(filtered.length)}</span>
+                <span className="hidden sm:inline">
+                  {selectAllLabel(filtered.length, totalPages)}
+                </span>
+              </span>
+            )}
+          </label>
+          <div className="flex shrink-0 items-center justify-end">
+            {selectedPaths.length > 0 && (
+              <div
+                role="region"
+                aria-label="Acciones de selección"
+                className="flex items-center gap-2 sm:gap-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete({ type: 'bulk' })}
+                  disabled={bulkDeleting}
+                  aria-busy={bulkDeleting}
+                  aria-label="Borrar seleccionados"
+                  className={`${dangerButtonClass} min-h-11 sm:min-h-0`}
+                >
+                  {bulkDeleting ? (
+                    'Borrando…'
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Borrar</span>
+                      <span className="hidden sm:inline">Borrar seleccionados</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetSelection}
+                  disabled={bulkDeleting}
+                  aria-label="Quitar selección"
+                  className={`${pageButtonClass} min-h-11 sm:min-h-0`}
+                >
+                  <span className="sm:hidden">Quitar</span>
+                  <span className="hidden sm:inline">Quitar selección</span>
+                </button>
+              </div>
+            )}
+            <div
+              role="status"
+              className="max-w-[40vw] truncate text-sm font-semibold text-accent-800 dark:text-accent-400 sm:max-w-none"
+            >
+              {bulkNotice}
+            </div>
+          </div>
         </div>
       )}
 
@@ -361,24 +481,31 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         {pageItems.map((file) => (
           <div
             key={file.path}
-            className="
-              group flex items-center gap-3
-              bg-white dark:bg-surface-900
-              hover:bg-surface-light-200 dark:hover:bg-surface-800
-              border-2 border-surface-light-500 dark:border dark:border-surface-700
-              hover:border-accent-600 dark:hover:border-surface-600
+            className={`
+              flex items-center gap-3
+              border-2 dark:border
               shadow-sm
               rounded-lg px-4 py-3
-              transition-all duration-200
-            "
+              transition-colors duration-150
+              ${
+                selected.has(file.path)
+                  ? 'bg-accent-50 dark:bg-accent-500/5 border-accent-600 dark:border-accent-500/40'
+                  : 'bg-white dark:bg-surface-900 hover:bg-surface-light-200 dark:hover:bg-surface-800 border-surface-light-500 dark:border-surface-700 hover:border-accent-600 dark:hover:border-surface-600'
+              }
+            `}
           >
-            <input
-              type="checkbox"
-              aria-label={`Seleccionar ${file.filename}`}
-              checked={selected.has(file.path)}
-              onChange={() => setSelected(toggleSelected(selected, file.path))}
-              className={checkboxClass}
-            />
+            <label className="flex items-center justify-center p-3.5 -m-3.5 sm:p-1 sm:-m-1 cursor-pointer">
+              <input
+                type="checkbox"
+                aria-label={`Seleccionar ${file.filename}`}
+                checked={selected.has(file.path)}
+                onChange={() => {
+                  setBulkNotice(null);
+                  setSelected(toggleSelected(selected, file.path));
+                }}
+                className={checkboxClass}
+              />
+            </label>
 
             <div className="flex-shrink-0 w-8 h-8 rounded-md bg-accent-200 dark:bg-accent-500/10 border-2 border-accent-600 dark:border dark:border-accent-500/20 flex items-center justify-center">
               <svg
@@ -386,13 +513,23 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
+                aria-hidden="true"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
-                />
+                {file.kind === 'video' ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
+                  />
+                )}
               </svg>
             </div>
 
@@ -400,19 +537,26 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
               <p className="text-sm text-slate-900 dark:text-zinc-300 truncate font-medium">
                 {file.filename}
               </p>
-              <p className="text-xs text-slate-600 dark:text-zinc-600">
+              <p className="text-xs text-slate-600 dark:text-zinc-400">
                 {file.format} · {file.sizeFormatted}
               </p>
             </div>
 
-            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="flex items-center gap-1">
               <a
                 href={`/api/download?path=${encodeURIComponent(file.path)}`}
                 download
-                className="p-2 rounded-md hover:bg-accent-200 dark:hover:bg-accent-500/10 text-slate-500 dark:text-zinc-500 hover:text-accent-700 dark:hover:text-accent-500 transition-colors"
-                title="Download"
+                className={`${iconButtonClass} hover:bg-accent-200 dark:hover:bg-accent-500/10 hover:text-accent-800 dark:hover:text-accent-400 focus-visible:ring-accent-500`}
+                aria-label={`Guardar ${file.filename}`}
+                title={`Guardar ${file.filename}`}
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -422,11 +566,21 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 </svg>
               </a>
               <button
-                onClick={() => deleteFile(file)}
-                className="p-2 rounded-md hover:bg-red-200 dark:hover:bg-danger/10 text-slate-500 dark:text-zinc-500 hover:text-red-700 dark:hover:text-danger transition-colors"
-                title="Delete"
+                type="button"
+                data-row-delete
+                data-path={file.path}
+                onClick={() => setPendingDelete({ type: 'single', file })}
+                className={`${iconButtonClass} hover:bg-red-200 dark:hover:bg-danger/10 hover:text-red-800 dark:hover:text-red-400 focus-visible:ring-red-600 dark:focus-visible:ring-danger`}
+                aria-label={`Borrar ${file.filename}`}
+                title={`Borrar ${file.filename}`}
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -472,28 +626,47 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           ) : (
             <div />
           )}
-          <div className="flex flex-col gap-1 sm:w-32">
+          <div className="flex flex-col gap-1.5 sm:w-32">
             <label htmlFor="library-page-size" className={labelClass}>
               Por página
             </label>
-            <select
+            <Select
               id="library-page-size"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className={`${fieldClass} cursor-pointer`}
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
                   {size}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={
+          pendingDelete?.type === 'bulk'
+            ? selectedPaths.length === 1
+              ? '¿Borrar 1 fichero?'
+              : `¿Borrar ${selectedPaths.length} ficheros?`
+            : '¿Borrar este fichero?'
+        }
+        message={
+          pendingDelete?.type === 'single'
+            ? `Se borrará «${pendingDelete.file.filename}». No se puede deshacer.`
+            : 'No se puede deshacer.'
+        }
+        confirmLabel="Borrar"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

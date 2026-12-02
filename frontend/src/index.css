@@ -20,11 +20,26 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Respeta a quien pide menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* BODY - Colores dinámicos */
 body {
   @apply bg-surface-light-100 dark:bg-surface-900
          text-gray-900 dark:text-zinc-100
-         font-body transition-colors duration-300;
+         font-body;
 }
 
 /* GLOW EFFECTS - Mejorados */
@@ -107,4 +122,47 @@ body {
   animation: shimmer 2s infinite linear;
   background: linear-gradient(90deg, transparent 0%, rgba(0, 229, 153, 0.1) 50%, transparent 100%);
   background-size: 1000px 100%;
+}
+
+/* DIÁLOGO DE CONFIRMACIÓN: entrada y salida suaves con <dialog> nativo */
+dialog {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    overlay 180ms allow-discrete,
+    display 180ms allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 0);
+  transition:
+    background-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    overlay 180ms allow-discrete,
+    display 180ms allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  dialog[open]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+  }
+}
+
+/* Sin scroll de fondo mientras hay un diálogo abierto */
+body:has(dialog[open]) {
+  overflow: hidden;
 }

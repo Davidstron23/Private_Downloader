@@ -11,7 +11,7 @@ export function parseFileForUrls(file: File): Promise<string[]> {
       try {
         const result = event.target?.result;
         if (!result) {
-          reject(new Error('Failed to read file'));
+          reject(new Error('No se pudo leer el fichero'));
           return;
         }
 
@@ -35,12 +35,12 @@ export function parseFileForUrls(file: File): Promise<string[]> {
         const unique = [...new Set(urls)];
         resolve(unique);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        reject(new Error(`Failed to parse file: ${message}`));
+        const message = err instanceof Error ? err.message : 'Error desconocido';
+        reject(new Error(`No se pudo procesar el fichero: ${message}`));
       }
     };
 
-    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.onerror = () => reject(new Error('No se pudo leer el fichero'));
     reader.readAsArrayBuffer(file);
   });
 }
@@ -56,10 +56,29 @@ export function isValidYouTubeUrl(url: string): boolean {
   return patterns.some((pattern) => pattern.test(url.trim()));
 }
 
+// Clasifica el texto línea a línea: válidos (sin duplicados) y lo que no se reconoce.
+// Una línea puede traer varios enlaces separados por comas o espacios.
+export function classifyLinks(text: string): { valid: string[]; invalid: string[] } {
+  if (!text || typeof text !== 'string') return { valid: [], invalid: [] };
+  const valid = new Set<string>();
+  const invalid: string[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const tokens = line.split(/[,\s]+/).filter(Boolean);
+    const good = tokens.filter((t) => isValidYouTubeUrl(t));
+    if (good.length === 0) {
+      invalid.push(line);
+      continue;
+    }
+    good.forEach((t) => valid.add(t));
+    tokens.filter((t) => !isValidYouTubeUrl(t)).forEach((t) => invalid.push(t));
+  }
+  return { valid: [...valid], invalid };
+}
+
 export function parseTextForUrls(text: string): string[] {
-  if (!text || typeof text !== 'string') return [];
-  const parts = text.split(/[\n,\s]+/).filter(Boolean);
-  return [...new Set(parts.filter((part) => isValidYouTubeUrl(part.trim())))];
+  return classifyLinks(text).valid;
 }
 
 export function formatDuration(seconds: number | null): string {
