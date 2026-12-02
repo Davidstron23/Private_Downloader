@@ -1,3 +1,11 @@
+// Color que sale de una variable CSS y admite modificadores de opacidad (bg-accent/10)
+const tok =
+  (name) =>
+  ({ opacityValue }) =>
+    opacityValue === undefined || String(opacityValue).startsWith('var(')
+      ? `var(--${name})`
+      : `color-mix(in srgb, var(--${name}) ${Number(opacityValue) * 100}%, transparent)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -6,8 +14,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Space Mono"', 'monospace'],
-        body: ['"DM Sans"', 'sans-serif'],
+        sans: ['Sora', 'system-ui', 'sans-serif'],
+        data: ['"Fragment Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {
         surface: {
@@ -38,11 +46,45 @@ export default {
           800: '#005538',
           900: '#002b1c',
           glow: '#00ffaa',
-          DEFAULT: '#00e599',
+          DEFAULT: tok('accent'),
           dim: '#00b377',
         },
-        danger: '#ff4466',
-        warn: '#ffaa22',
+        // Tokens del rediseño (#74): variables CSS en index.css
+        bg: tok('bg'),
+        card: tok('card'),
+        well: tok('well'),
+        thumb: tok('thumb'),
+        edge: { DEFAULT: tok('edge'), 2: tok('edge2'), soft: tok('edge'), strong: tok('edge2') },
+        ink: tok('ink'),
+        muted: tok('muted'),
+        faint: tok('faint'),
+        fill: tok('fill'),
+        'on-accent': tok('on-accent'),
+        isle: { DEFAULT: tok('isle'), ink: tok('isle-ink') },
+        soft: tok('soft'),
+        ring: tok('ring'),
+        ok: { DEFAULT: tok('ok'), soft: tok('ok-soft') },
+        danger: { DEFAULT: tok('danger'), soft: tok('danger-soft') },
+        'on-danger': tok('on-danger'),
+        warn: tok('warn'),
+        // Alias de la fase anterior: apuntan a los tokens nuevos. Se borrarán en la limpieza final.
+        night: tok('bg'),
+        smoke: { DEFAULT: tok('card'), deep: tok('card') },
+        cream: tok('ink'),
+        haze: tok('muted'),
+        dusk: tok('faint'),
+        tube: tok('accent'),
+        violet: tok('accent'),
+        ember: { DEFAULT: tok('danger'), bg: tok('danger-soft') },
+        'on-tube': tok('on-accent'),
+        success: tok('ok'),
+        info: tok('accent'),
+        status: { warn: tok('warn'), danger: tok('danger') },
+      },
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        thumb: 'var(--shadow-thumb)',
+        panel: 'var(--shadow-panel)',
       },
       animation: {
         'pulse-slow': 'pulse 3s ease-in-out infinite',

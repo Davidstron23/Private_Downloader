@@ -1,3 +1,6 @@
+import { statusPillState } from '../ui';
+import { CheckStroke } from './icons';
+
 interface StatusBannerProps {
   isConnected: boolean;
   serverStatus: {
@@ -7,90 +10,66 @@ interface StatusBannerProps {
   } | null;
 }
 
+function DependencyCheck({ name, ok }: { name: string; ok: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${ok ? '' : 'text-danger'}`}>
+      {name}
+      {ok ? (
+        <>
+          <CheckStroke size={13} className="text-ok" />
+          <span className="sr-only">instalado</span>
+        </>
+      ) : (
+        ': ✗ no encontrado'
+      )}
+    </span>
+  );
+}
+
+// Pastilla de estado del servidor y de las dependencias (yt-dlp, ffmpeg)
 export default function StatusBanner({ isConnected, serverStatus }: StatusBannerProps) {
-  if (!serverStatus) {
+  const state = statusPillState(isConnected, serverStatus);
+
+  if (state.tone === 'connecting') {
     return (
-      <div
-        role="status"
-        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-50 dark:bg-surface-800 border-2 border-orange-500 dark:border-surface-700 text-sm"
-      >
-        <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warn opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-warn"></span>
-        </span>
-        <span className="text-orange-800 dark:text-zinc-400">Conectando con el servidor…</span>
+      <div role="status" className="status-pill">
+        <span aria-hidden="true" className="led is-warn" />
+        <span className="font-sans text-[12.5px] font-medium text-ink">{state.label}</span>
       </div>
     );
   }
 
-  const deps = serverStatus.dependencies || {};
-  const allGood = isConnected && deps.ytdlp && deps.ffmpeg;
+  if (state.tone === 'checking') {
+    return (
+      <div role="status" className="status-pill">
+        <span aria-hidden="true" className="led is-warn" />
+        <span className="font-sans text-[12.5px] font-medium text-ink">{state.label}</span>
+        <span>yt-dlp comprobando…</span>
+        <span>ffmpeg comprobando…</span>
+      </div>
+    );
+  }
 
   return (
-    <div
-      role="status"
-      className={`
-        flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-lg text-sm
-        ${
-          allGood
-            ? 'bg-white/60 dark:bg-surface-800/50 border border-surface-light-500 dark:border-surface-700 text-slate-800 dark:text-zinc-300'
-            : 'bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-red-800 dark:text-red-400'
-        }
-      `}
-    >
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
-          <span
-            className={`relative inline-flex rounded-full h-2.5 w-2.5 ${allGood ? 'bg-accent-600 dark:bg-accent-500' : 'bg-danger'}`}
-          ></span>
+    <div className="flex flex-col items-end gap-2">
+      <div role="status" className="status-pill">
+        <span aria-hidden="true" className={`led ${state.tone === 'ok' ? '' : 'is-danger'}`} />
+        <span
+          className={`font-sans text-[12.5px] font-medium ${state.tone === 'ok' ? 'text-ink' : 'text-danger'}`}
+        >
+          {state.label}
         </span>
-        <span>{isConnected ? 'Conectado' : 'Desconectado'}</span>
+        <DependencyCheck name="yt-dlp" ok={state.ytdlp} />
+        <DependencyCheck name="ffmpeg" ok={state.ffmpeg} />
       </div>
-
-      <span aria-hidden="true" className="text-surface-light-400 dark:text-surface-600">
-        |
-      </span>
-
-      <span className={deps.ytdlp ? '' : 'text-red-800 dark:text-red-400'}>
-        yt-dlp:{' '}
-        {deps.ytdlp ? (
-          <>
-            <span aria-hidden="true" className="text-accent-800 dark:text-accent-400">
-              ✓
-            </span>
-            <span className="sr-only">instalado</span>
-          </>
-        ) : (
-          '✗ no encontrado'
-        )}
-      </span>
-
-      <span className={deps.ffmpeg ? '' : 'text-red-800 dark:text-red-400'}>
-        ffmpeg:{' '}
-        {deps.ffmpeg ? (
-          <>
-            <span aria-hidden="true" className="text-accent-800 dark:text-accent-400">
-              ✓
-            </span>
-            <span className="sr-only">instalado</span>
-          </>
-        ) : (
-          '✗ no encontrado'
-        )}
-      </span>
-
-      {!deps.ytdlp && (
-        <span className="text-xs text-slate-700 dark:text-zinc-400 ml-2">
+      {!state.ytdlp && (
+        <span className="text-xs text-muted">
           → Instala yt-dlp:{' '}
-          <code className="bg-slate-200 dark:bg-surface-800 px-1.5 py-0.5 rounded font-display text-xs font-semibold">
-            pip install yt-dlp
-          </code>
+          <code className="mono rounded bg-well px-1.5 py-0.5 text-ink">pip install yt-dlp</code>
         </span>
       )}
-      {!deps.ffmpeg && (
-        <span className="text-xs text-slate-700 dark:text-zinc-400 ml-2">
-          → Instala ffmpeg para tu sistema operativo
-        </span>
+      {!state.ffmpeg && (
+        <span className="text-xs text-muted">→ Instala ffmpeg para tu sistema operativo</span>
       )}
     </div>
   );

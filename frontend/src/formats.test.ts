@@ -9,6 +9,8 @@ import {
   showExtractHint,
   formatOptionLabel,
   FORMATS,
+  formatGroups,
+  formatShortLabel,
 } from './formats';
 
 describe('allowedKindsFor', () => {
@@ -111,5 +113,36 @@ describe('formatOptionLabel', () => {
   it('no repite una etiqueta que ya aparece en la descripción', () => {
     expect(formatOptionLabel(find('flac'))).toBe('FLAC — Sin pérdida, archivos grandes');
     expect(formatOptionLabel(find('wav'))).toBe('WAV — Sin comprimir, máxima calidad');
+  });
+});
+
+describe('formatGroups', () => {
+  it('el audio se agrupa en comprimido y sin pérdida', () => {
+    const groups = formatGroups('audio');
+    expect(groups.map((g) => g.name)).toEqual(['Comprimido', 'Sin pérdida']);
+    expect(groups[0].items.map((f) => f.value)).toEqual(['mp3', 'ogg', 'opus', 'm4a']);
+    expect(groups[1].items.map((f) => f.value)).toEqual(['flac', 'wav']);
+  });
+
+  it('el vídeo es un solo grupo', () => {
+    const groups = formatGroups('video');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].name).toBe('Vídeo');
+    expect(groups[0].items.map((f) => f.value)).toEqual(['mp4', 'webm', 'mkv']);
+  });
+
+  it('no pierde ni duplica formatos', () => {
+    for (const kind of ['audio', 'video'] as const) {
+      const flat = formatGroups(kind).flatMap((g) => g.items.map((f) => f.value));
+      expect(flat).toEqual(formatsOfKind(kind).map((f) => f.value));
+    }
+  });
+});
+
+describe('formatShortLabel', () => {
+  it('se queda con la primera palabra', () => {
+    expect(formatShortLabel(FORMATS.find((f) => f.value === 'ogg')!)).toBe('OGG');
+    expect(formatShortLabel(FORMATS.find((f) => f.value === 'm4a')!)).toBe('M4A');
+    expect(formatShortLabel(FORMATS.find((f) => f.value === 'mp3')!)).toBe('MP3');
   });
 });
