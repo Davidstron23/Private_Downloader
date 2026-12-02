@@ -1,5 +1,6 @@
 import { ChangeEvent } from 'react';
-import { FormatKind, defaultFormat, formatsOfKind, kindOf } from '../formats';
+import Select from './Select';
+import { FormatKind, defaultFormat, formatOptionLabel, formatsOfKind, kindOf } from '../formats';
 
 interface FormatSelectorProps {
   format: string;
@@ -18,7 +19,7 @@ const KINDS: { kind: FormatKind; label: string }[] = [
 export default function FormatSelector({
   format,
   onChange,
-  label = 'Output Format',
+  label = 'Formato de salida',
   selectId = 'output-format',
   allowedKinds = ['audio', 'video'],
 }: FormatSelectorProps) {
@@ -33,79 +34,56 @@ export default function FormatSelector({
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold">
-        Tipo
-      </span>
-      <div role="group" aria-label="Tipo de descarga" className="grid grid-cols-2 gap-2">
-        {KINDS.map(({ kind, label }) => {
-          const active = kind === activeKind;
-          const disabled = !allowedKinds.includes(kind);
-          return (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={active}
-              aria-disabled={disabled}
-              disabled={disabled}
-              onClick={() => handleKindClick(kind)}
-              className={`
-                rounded-lg px-4 py-2.5 text-sm font-medium shadow-sm transition-all
+    <div className="flex flex-col gap-5">
+      <fieldset className="flex flex-col gap-1.5 min-w-0 border-0 p-0 m-0">
+        <legend className="mb-1.5 p-0 text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold">
+          Tipo
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          {KINDS.map(({ kind, label }) => {
+            const active = kind === activeKind;
+            const disabled = !allowedKinds.includes(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={active}
+                aria-disabled={disabled}
+                disabled={disabled}
+                onClick={() => handleKindClick(kind)}
+                className={`
+                rounded-lg px-4 py-2.5 text-sm font-medium shadow-sm transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out
+                active:scale-[0.97] disabled:active:scale-100
                 ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}
                 border-2 dark:border
-                focus:outline-none focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
                 ${
                   active
                     ? 'bg-accent-600 dark:bg-accent-500 border-accent-600 dark:border-accent-500 text-slate-950'
                     : 'bg-white dark:bg-surface-800 border-surface-light-500 dark:border-surface-700 text-slate-900 dark:text-zinc-200'
                 }
               `}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      <label
-        htmlFor={selectId}
-        className="text-xs font-display text-slate-700 dark:text-zinc-500 uppercase tracking-wider font-semibold"
-      >
-        {label}
-      </label>
-      <div className="relative">
-        <select
-          id={selectId}
-          value={format}
-          onChange={handleChange}
-          className="
-            w-full appearance-none
-            bg-white dark:bg-surface-800
-            border-2 border-surface-light-500 dark:border dark:border-surface-700
-            text-slate-900 dark:text-zinc-200 text-sm font-medium
-            rounded-lg px-4 py-2.5 pr-10
-            focus:outline-none
-            focus:border-accent-600 dark:focus:border-accent-500/50
-            focus:ring-2 focus:ring-accent-400 dark:focus:ring-accent-500/20
-            transition-all cursor-pointer
-            shadow-sm
-          "
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor={selectId}
+          className="text-xs font-display text-slate-700 dark:text-zinc-400 uppercase tracking-wider font-semibold"
         >
+          {label}
+        </label>
+        <Select id={selectId} value={format} onChange={handleChange}>
           {formatsOfKind(activeKind).map((f) => (
             <option key={f.value} value={f.value}>
-              {f.label} — {f.desc} {f.tag ? `[${f.tag}]` : ''}
+              {formatOptionLabel(f)}
             </option>
           ))}
-        </select>
-        <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
-          <svg
-            className="w-4 h-4 text-slate-700 dark:text-zinc-500"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+        </Select>
       </div>
     </div>
   );

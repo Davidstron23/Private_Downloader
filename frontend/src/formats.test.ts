@@ -6,6 +6,9 @@ import {
   fileKind,
   formatForKind,
   allowedKindsFor,
+  showExtractHint,
+  formatOptionLabel,
+  FORMATS,
 } from './formats';
 
 describe('allowedKindsFor', () => {
@@ -74,5 +77,39 @@ describe('formatForKind', () => {
   it('cambia al formato por defecto si el tipo no coincide', () => {
     expect(formatForKind('mp3', 'video')).toBe('mp4');
     expect(formatForKind('mkv', 'audio')).toBe('mp3');
+  });
+});
+
+describe('showExtractHint', () => {
+  it('se muestra con un vídeo y salida de vídeo', () => {
+    expect(showExtractHint('video', 'video')).toBe(true);
+  });
+
+  it('se oculta si la salida ya es audio', () => {
+    expect(showExtractHint('video', 'audio')).toBe(false);
+  });
+
+  it('se oculta con un audio o sin fichero', () => {
+    expect(showExtractHint('audio', 'audio')).toBe(false);
+    expect(showExtractHint('audio', 'video')).toBe(false);
+    expect(showExtractHint(null, 'video')).toBe(false);
+    expect(showExtractHint(null, 'audio')).toBe(false);
+  });
+});
+
+describe('formatOptionLabel', () => {
+  const find = (value: string) => FORMATS.find((f) => f.value === value)!;
+
+  it('pone la etiqueta entre paréntesis tras el nombre', () => {
+    expect(formatOptionLabel(find('mp3'))).toBe('MP3 (recomendado) — Universal, funciona en todo');
+  });
+
+  it('sin etiqueta no deja espacios ni corchetes sobrantes', () => {
+    expect(formatOptionLabel(find('opus'))).toBe('Opus — Moderno, mejor calidad/tamaño');
+  });
+
+  it('no repite una etiqueta que ya aparece en la descripción', () => {
+    expect(formatOptionLabel(find('flac'))).toBe('FLAC — Sin pérdida, archivos grandes');
+    expect(formatOptionLabel(find('wav'))).toBe('WAV — Sin comprimir, máxima calidad');
   });
 });

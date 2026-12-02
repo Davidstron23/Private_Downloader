@@ -35,13 +35,13 @@ export default function SectionTabs({ active, onChange }: SectionTabsProps) {
             onClick={() => onChange(id)}
             onKeyDown={(e) => handleKeyDown(e, id)}
             className={`
-              -mb-0.5 px-4 py-2.5 text-sm font-display font-semibold cursor-pointer
-              border-b-2 rounded-t-lg transition-colors
+              -mb-0.5 px-4 py-3 text-sm font-display font-semibold cursor-pointer
+              border-b-2 rounded-t-lg transition-colors duration-150 active:scale-[0.97]
               focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500
               ${
                 selected
                   ? 'border-accent-600 dark:border-accent-400 text-accent-800 dark:text-accent-400 bg-white/60 dark:bg-surface-800/60'
-                  : 'border-transparent text-slate-700 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-300'
+                  : 'border-transparent text-slate-700 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-300'
               }
             `}
           >
