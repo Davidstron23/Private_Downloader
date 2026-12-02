@@ -1,5 +1,3 @@
-import * as XLSX from 'xlsx';
-
 const YOUTUBE_URL_REGEX =
   /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|music\.youtube\.com\/watch\?v=)[\w-]+(?:&[\w-]+=[\w-]+)*/g;
 
@@ -7,7 +5,7 @@ export function parseFileForUrls(file: File): Promise<string[]> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
-    reader.onload = (event: ProgressEvent<FileReader>) => {
+    reader.onload = async (event: ProgressEvent<FileReader>) => {
       try {
         const result = event.target?.result;
         if (!result) {
@@ -15,6 +13,8 @@ export function parseFileForUrls(file: File): Promise<string[]> {
           return;
         }
 
+        // xlsx es pesado: se carga en un chunk aparte solo al elegir un fichero.
+        const XLSX = await import('xlsx');
         const data = new Uint8Array(result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: 'array' });
         const sheet = workbook.Sheets[workbook.SheetNames[0]];

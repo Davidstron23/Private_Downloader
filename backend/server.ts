@@ -3,7 +3,6 @@ import http from 'http';
 import { Server, Socket } from 'socket.io';
 import cors from 'cors';
 import multer, { FileFilterCallback } from 'multer';
-import * as XLSX from 'xlsx';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -70,20 +69,6 @@ class HttpError extends Error {
     super(message);
   }
 }
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
-    const allowedExtensions = ['.csv', '.xlsx', '.xls'];
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedExtensions.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new HttpError(400, 'Solo se admiten ficheros CSV y Excel'));
-    }
-  },
-});
 
 const TEMP_UPLOAD_DIR = path.join(os.tmpdir(), 'private-downloader');
 fs.mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
@@ -191,41 +176,6 @@ app.post('/api/files/delete', (req: Request, res: Response) => {
   }
 
   res.json(deleteLibraryFiles(DOWNLOADS_DIR, paths));
-});
-
-app.post('/api/upload', upload.single('file'), (req: Request, res: Response) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No se ha enviado ningún fichero' });
-    }
-
-    const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
-    const sheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[sheetName];
-    const rows: unknown[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-
-    const urls: string[] = [];
-    for (const row of rows) {
-      for (const cell of row) {
-        if (typeof cell === 'string' && isValidYouTubeUrl(cell.trim())) {
-          urls.push(cell.trim());
-        }
-      }
-    }
-
-    const uniqueUrls: string[] = [...new Set(urls)];
-
-    res.json({
-      success: true,
-      filename: req.file.originalname,
-      totalRows: rows.length,
-      urlsFound: uniqueUrls.length,
-      urls: uniqueUrls,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Error desconocido';
-    res.status(500).json({ error: `No se pudo leer el fichero: ${message}` });
-  }
 });
 
 app.post('/api/convert', convertUpload.single('file'), async (req: Request, res: Response) => {
