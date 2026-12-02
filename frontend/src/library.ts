@@ -44,7 +44,7 @@ export function availableFormats(
 
 export type LibrarySort = 'newest' | 'oldest' | 'name-asc' | 'name-desc' | 'largest' | 'smallest';
 
-export const PAGE_SIZES = [25, 50, 100] as const;
+export const PAGE_SIZES = [15, 30, 60] as const;
 
 interface Sortable {
   filename: string;
@@ -117,4 +117,39 @@ export function setAllSelected(
 export function libraryCounterText(filtered: number, total: number): string {
   const noun = total === 1 ? 'fichero' : 'ficheros';
   return filtered === total ? `${total} ${noun}` : `${filtered} de ${total} ${noun}`;
+}
+
+// Rango visible del pie de la lista: "1–15 de 24"
+export function libraryRangeText(page: number, pageSize: number, total: number): string {
+  if (total === 0) return '0 de 0';
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  return `${from}–${to} de ${total}`;
+}
+
+// Páginas visibles del paginador con elipsis ('gap'): 1 … 4 5 6 … 12. Siempre como mucho 7 huecos.
+export function pageWindow(current: number, total: number): (number | 'gap')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const page = Math.min(Math.max(Math.floor(current) || 1, 1), total);
+  if (page <= 4) return [1, 2, 3, 4, 5, 'gap', total];
+  if (page >= total - 3) return [1, 'gap', total - 4, total - 3, total - 2, total - 1, total];
+  return [1, 'gap', page - 1, page, page + 1, 'gap', total];
+}
+
+// Fecha relativa en castellano a partir de días naturales ("hoy", "ayer", "hace 2 semanas").
+// `now` se inyecta para poder probarla.
+export function relativeDate(createdAt: string, now: Date = new Date()): string {
+  const created = new Date(createdAt);
+  if (Number.isNaN(created.getTime())) return '';
+  const startOfDay = (d: Date): number =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(created)) / 86_400_000);
+  if (days <= 0) return 'hoy';
+  if (days === 1) return 'ayer';
+  if (days < 7) return `hace ${days} días`;
+  const unit = (n: number, one: string, many: string): string =>
+    `hace ${n} ${n === 1 ? one : many}`;
+  if (days < 30) return unit(Math.floor(days / 7), 'semana', 'semanas');
+  if (days < 365) return unit(Math.floor(days / 30), 'mes', 'meses');
+  return unit(Math.floor(days / 365), 'año', 'años');
 }
