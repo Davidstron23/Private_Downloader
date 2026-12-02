@@ -1,17 +1,25 @@
-import { useState, DragEvent, ChangeEvent } from 'react';
+import { useMemo, useState, DragEvent, ChangeEvent } from 'react';
+import { DownloadSimple, FileArrowUp, FilmStrip, Waveform, X } from '@phosphor-icons/react';
 import {
   CONVERTIBLE_EXTENSIONS,
-  allowedKindsFor,
+  FORMATS,
   fileKind,
   formatForKind,
+  formatShortLabel,
   kindOf,
-  showExtractHint,
 } from '../formats';
+import {
+  ConvertPhase,
+  convertGroups,
+  convertStatusText,
+  fileExtension,
+  fileMetaText,
+  totalProgress,
+} from '../convert';
 import { ConvertEvent, parseNdjson } from '../ndjson';
-import { formatSize } from '../size';
-import { convertDisabledReason } from '../ui';
-import FormatSelector from './FormatSelector';
-import ProgressBar from './ProgressBar';
+import ActionButton from './ActionButton';
+import Listbox from './Listbox';
+import './convert.css';
 
 interface ConvertPanelProps {
   onConverted: () => void;
@@ -26,14 +34,17 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<string>('mp3');
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
-  const [phase, setPhase] = useState<'idle' | 'uploading' | 'converting'>('idle');
+  const [phase, setPhase] = useState<ConvertPhase>('idle');
   const [percent, setPercent] = useState<number | null>(null);
+  // Progreso total de la línea (0-100); con porcentaje desconocido se queda donde estaba
+  const [progress, setProgress] = useState<number>(0);
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const chooseFile = (chosen: File | undefined): void => {
     if (!chosen) return;
     setResult(null);
+    setProgress(0);
     const kind = fileKind(chosen.name);
     if (kind === null) {
       setFile(null);
@@ -46,12 +57,14 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   };
 
   const removeFile = (): void => {
+    if (phase !== 'idle') return;
     setFile(null);
+    setProgress(0);
     setResult(null);
     setError(null);
   };
 
-  const handleDrop = (e: DragEvent<HTMLLabelElement>): void => {
+  const handleDrop = (e: DragEvent<HTMLElement>): void => {
     e.preventDefault();
     setIsDragOver(false);
     chooseFile(e.dataTransfer.files[0]);
@@ -63,9 +76,10 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   };
 
   const handleConvert = (): void => {
-    if (!file) return;
+    if (!file || phase !== 'idle') return;
     setPhase('uploading');
     setPercent(0);
+    setProgress(0);
     setError(null);
     setResult(null);
 
@@ -83,11 +97,19 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
       if (finished) return;
       finished = true;
       if (done) {
+        setProgress(100);
         setResult(done);
         onConverted();
       }
       if (message) setError(message);
       setPhase('idle');
+    };
+
+    // Guarda el porcentaje de la fase y el progreso total; con null conserva el ancho actual
+    const report = (current: ConvertPhase, value: number | null): void => {
+      setPercent(value);
+      const total = totalProgress(current, value);
+      if (total !== null) setProgress(total);
     };
 
     const isStream = (): boolean =>
@@ -99,7 +121,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
       consumed += chunk.length - rest.length;
       for (const raw of events) {
         const event = raw as ConvertEvent;
-        if (event.type === 'progress') setPercent(event.percent);
+        if (event.type === 'progress') report('converting', event.percent);
         else if (event.type === 'done')
           finish(null, { filename: event.filename, path: event.path });
         else if (event.type === 'error') finish(event.error);
@@ -108,11 +130,12 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
 
     xhr.upload.onprogress = (e: ProgressEvent) => {
       setPhase('uploading');
-      setPercent(e.lengthComputable ? Math.round((e.loaded / e.total) * 100) : null);
+      report('uploading', e.lengthComputable ? Math.round((e.loaded / e.total) * 100) : null);
     };
     xhr.upload.onload = () => {
       setPhase('converting');
-      setPercent(null);
+      report('converting', null);
+      setProgress(50);
     };
     xhr.onprogress = () => {
       if (isStream()) processStream();
@@ -138,206 +161,278 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
   };
 
   // Al pasar sobre un hijo del área no se considera que se haya salido de ella
-  const handleDragLeave = (e: DragEvent<HTMLLabelElement>): void => {
+  const handleDragLeave = (e: DragEvent<HTMLElement>): void => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragOver(false);
   };
+  const handleDragOver = (e: DragEvent<HTMLElement>): void => {
+    e.preventDefault();
+    setIsDragOver(true);
+  };
 
-  const selectedKind = file ? fileKind(file.name) : null;
+  const sourceKind = file ? fileKind(file.name) : null;
   const isConverting = phase !== 'idle';
-  const canConvert = file !== null && !isConverting;
-  const disabledReason = convertDisabledReason({
-    hasFile: file !== null,
-    converting: isConverting,
+  const groups = useMemo(() => convertGroups(sourceKind ?? 'video'), [sourceKind]);
+  const targetKind = kindOf(format);
+  const hasOutcome = result !== null || error !== null;
+  const targetLabel = formatShortLabel(FORMATS.find((f) => f.value === format) ?? FORMATS[0]);
+  const meta = file ? fileMetaText(file.name, file.size) : null;
+  const status = convertStatusText({
+    phase,
+    percent,
+    sourceKind: sourceKind ?? 'audio',
+    targetKind,
   });
 
-  return (
-    <div className="flex flex-col gap-5">
-      <label
-        onDragOver={(e: DragEvent<HTMLLabelElement>) => {
-          e.preventDefault();
-          setIsDragOver(true);
-        }}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        className={`
-          relative flex flex-col items-center justify-center gap-2
-          border-2 border-dashed rounded-lg py-4 sm:py-6 px-4
-          cursor-pointer transition-colors duration-150
-          focus-within:ring-2 focus-within:ring-accent-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-surface-900
-          ${
-            isDragOver
-              ? 'border-accent-600 dark:border-accent-500 bg-accent-200 dark:bg-accent-500/5'
-              : 'border-surface-light-500 dark:border-surface-700 hover:border-accent-500 dark:hover:border-surface-600 bg-slate-50 dark:bg-surface-900/50'
-          }
-        `}
-      >
-        <svg
-          aria-hidden="true"
-          className={`w-8 h-8 ${isDragOver ? 'text-accent-600 dark:text-accent-400' : 'text-slate-600 dark:text-zinc-400'} transition-colors`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
+  const errorRow = error && (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-[14px] rounded-2xl bg-danger-soft py-3 pl-[14px] pr-3"
+    >
+      <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-card text-danger">
+        <X size={17} aria-hidden="true" />
+      </span>
+      <div className="flex min-w-[180px] flex-1 flex-col gap-[3px]">
+        <span className="text-[14.5px] font-medium text-ink">No se pudo convertir el fichero</span>
+        <span className="text-[12.5px] text-muted">{error}</span>
+      </div>
+      {file && (
+        <button type="button" className="ghost !text-ink" onClick={handleConvert}>
+          Reintentar
+        </button>
+      )}
+    </div>
+  );
+
+  if (!file) {
+    return (
+      <div className="flex flex-col gap-4">
+        <label
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`cv-slot flex min-h-[240px] w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-[18px] bg-well px-6 py-7 text-center ${isDragOver ? 'is-over' : ''}`}
         >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.5}
-            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-          />
-        </svg>
-        <div className="text-center">
-          <p
-            className={`text-sm font-medium ${isDragOver ? 'text-accent-700 dark:text-accent-400' : 'text-slate-700 dark:text-zinc-400'}`}
-          >
+          <span className="cv-slot-ic grid h-14 w-14 place-items-center rounded-2xl bg-soft text-accent">
+            <FileArrowUp size={26} aria-hidden="true" />
+          </span>
+          <span className="text-[15.5px] font-medium text-ink">
             {isDragOver ? (
               'Suelta el fichero aquí'
             ) : (
               <>
-                <span className="sm:hidden">
-                  {file ? 'Cambiar fichero' : 'Toca para elegir un audio o un vídeo'}
-                </span>
-                <span className="hidden sm:inline">
-                  {file
-                    ? 'Cambiar fichero (arrastra otro o haz clic para elegirlo)'
-                    : 'Arrastra un audio o un vídeo (también para extraer su audio), o haz clic para elegirlo'}
-                </span>
+                <span className="cv-mouse">Arrastra un audio o un vídeo</span>
+                <span className="cv-touch">Toca para elegir un audio o un vídeo</span>
               </>
             )}
-          </p>
-          <p className="hidden sm:block text-xs text-slate-600 dark:text-zinc-400 mt-1">
-            {CONVERTIBLE_EXTENSIONS.join(', ')}
-          </p>
-        </div>
-        <input
-          type="file"
-          accept={CONVERTIBLE_EXTENSIONS.join(',')}
-          onChange={handleFileSelect}
-          className="sr-only"
-        />
-      </label>
+          </span>
+          <span className="max-w-[420px] text-[13px] leading-normal text-muted">
+            <span className="cv-mouse">o pulsa para elegirlo. </span>
+            Si es un vídeo, también puedes quedarte solo con el audio.
+          </span>
+          <span className="font-data text-[11.5px] text-faint">
+            {CONVERTIBLE_EXTENSIONS.map((ext) => ext.slice(1)).join(' · ')}
+          </span>
+          <input
+            type="file"
+            accept={CONVERTIBLE_EXTENSIONS.join(',')}
+            onChange={handleFileSelect}
+            className="sr-only"
+          />
+        </label>
+        {errorRow}
+      </div>
+    );
+  }
 
-      {file && (
-        <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-sm">
-          <span
-            className="min-w-0 flex-1 truncate font-medium text-slate-900 dark:text-zinc-200"
-            title={file.name}
-          >
+  const KindIcon = sourceKind === 'video' ? FilmStrip : Waveform;
+
+  return (
+    <section
+      aria-label="Convertir un fichero"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={(e) => {
+        if (isConverting) {
+          e.preventDefault();
+          setIsDragOver(false);
+          return;
+        }
+        handleDrop(e);
+      }}
+      className={`cv-card flex flex-col gap-6 rounded-[22px] bg-card p-5 min-[480px]:p-7 ${isDragOver ? 'is-over' : ''}`}
+    >
+      <div
+        className="flex items-center gap-[14px] rounded-2xl bg-well py-3 pl-[14px] pr-2"
+        style={{ boxShadow: 'inset 0 0 0 1px var(--edge)' }}
+      >
+        <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-soft text-accent">
+          <KindIcon
+            size={22}
+            weight={sourceKind === 'video' ? 'duotone' : 'regular'}
+            aria-hidden="true"
+          />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate text-[14.5px] font-medium text-ink" title={file.name}>
             {file.name}
           </span>
-          <span className="shrink-0 text-xs text-slate-600 dark:text-zinc-400 tabular-nums">
-            {formatSize(file.size)}
+          <span className="text-[12.5px] text-muted">
+            <span className="font-data">{meta?.ext}</span> · {meta?.size}
           </span>
-          <button
-            type="button"
-            aria-label="Quitar fichero"
-            onClick={removeFile}
-            disabled={isConverting}
-            className="shrink-0 min-h-11 sm:min-h-0 px-3 sm:py-1.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-zinc-300 border-2 border-surface-light-500 dark:border dark:border-surface-700 hover:bg-surface-light-200 dark:hover:bg-surface-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Quitar
-          </button>
         </div>
-      )}
-
-      <div className="flex flex-col gap-1">
-        <FormatSelector
-          format={format}
-          onChange={setFormat}
-          label="Formato de destino"
-          selectId="convert-format"
-          allowedKinds={allowedKindsFor(selectedKind)}
-        />
-        {showExtractHint(selectedKind, kindOf(format)) && (
-          <p className="text-xs text-slate-600 dark:text-zinc-400">
-            Elige un formato de audio para extraer solo el sonido del vídeo.
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1.5">
         <button
           type="button"
-          onClick={handleConvert}
-          disabled={!canConvert}
-          aria-busy={isConverting}
-          aria-describedby={disabledReason ? 'convert-reason' : undefined}
-          className={`
-            w-full sm:w-auto px-6 py-3 rounded-lg
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
-            font-display font-bold text-sm uppercase tracking-wider
-            transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out
-            active:scale-[0.97] disabled:active:scale-100
-            ${
-              canConvert
-                ? 'bg-accent-500 text-slate-950 hover:bg-accent-400 glow-accent-strong shadow-lg shadow-accent-500/30'
-                : 'bg-surface-light-400 dark:bg-surface-700 text-slate-700 dark:text-zinc-400 cursor-not-allowed'
-            }
-          `}
+          className="cv-x grid h-11 w-11 flex-none place-items-center rounded-xl text-muted"
+          aria-label="Quitar fichero"
+          onClick={removeFile}
+          disabled={isConverting}
         >
-          Convertir
+          <X size={18} aria-hidden="true" />
         </button>
-        {disabledReason && (
-          <p id="convert-reason" className="text-xs text-slate-600 dark:text-zinc-400">
-            {disabledReason}
-          </p>
+      </div>
+
+      <Listbox
+        id="convert-format"
+        label="Convertir a"
+        value={format}
+        onChange={setFormat}
+        groups={groups}
+        mono
+      />
+
+      <div className="flex flex-col gap-[10px]">
+        <div className="flex items-center gap-3">
+          <span
+            className="inline-flex h-[30px] items-center rounded-[9px] bg-well px-[11px] font-data text-[12.5px] text-ink"
+            style={{ boxShadow: 'inset 0 0 0 1px var(--edge)' }}
+          >
+            {meta?.ext}
+          </span>
+          <span
+            className="relative h-[10px] flex-1 rounded-full bg-well"
+            style={{ boxShadow: 'inset 0 0 0 1px var(--edge)' }}
+          >
+            <span
+              className={`cv-fill absolute bottom-0 left-0 top-0 overflow-hidden rounded-full bg-accent ${isConverting ? 'is-live' : ''}`}
+              style={{
+                width: `${progress}%`,
+                boxShadow: isConverting
+                  ? '0 0 16px 1px var(--ring)'
+                  : result
+                    ? '0 0 10px 0 var(--ring)'
+                    : 'none',
+              }}
+            />
+          </span>
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="block flex-none text-faint"
+          >
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          <span
+            className={`cv-to inline-flex h-[30px] items-center rounded-[9px] px-[11px] font-data text-[12.5px] ${result ? 'bg-accent text-on-accent' : 'bg-soft text-accent'}`}
+          >
+            {targetLabel}
+          </span>
+        </div>
+        {!hasOutcome && (
+          <span role="status" className="text-[12.5px] text-muted">
+            {status}
+          </span>
         )}
       </div>
 
-      {isConverting && (
-        <ProgressBar
-          label={phase === 'uploading' ? 'Subiendo…' : 'Convirtiendo…'}
-          percent={percent}
-        />
+      {!hasOutcome && (
+        <div className="flex justify-end">
+          <ActionButton
+            onClick={handleConvert}
+            busy={isConverting}
+            dropOnClick={false}
+            icon={<ConvertArrows busy={isConverting} />}
+          >
+            {isConverting ? 'Convirtiendo…' : 'Convertir'}
+          </ActionButton>
+        </div>
       )}
 
       {result && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-accent-50 dark:bg-accent-500/5 border-2 border-accent-600/40 dark:border dark:border-accent-500/20 text-sm text-accent-800 dark:text-accent-400/80"
+          className="cv-done-row flex flex-wrap items-center gap-[14px] rounded-2xl bg-soft py-3 pl-[14px] pr-3"
         >
-          <span>
-            Convertido: <strong className="break-all">{result.filename}</strong>
+          <span className="cv-done-badge grid h-[38px] w-[38px] flex-none place-items-center rounded-full bg-ok-soft text-ok">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="block overflow-visible"
+            >
+              <path className="cv-done-tick" d="m5.5 12.5 4.2 4.2L18.5 7.5" />
+            </svg>
           </span>
+          <div className="cv-done-text flex min-w-[180px] flex-1 flex-col gap-[3px]">
+            <span className="truncate text-[14.5px] font-medium text-ink" title={result.filename}>
+              {result.filename}
+            </span>
+            <span className="font-data text-xs text-muted">{fileExtension(result.filename)}</span>
+          </div>
+          <button type="button" className="ghost" onClick={removeFile}>
+            Convertir otro
+          </button>
           <a
             href={`/api/download?path=${encodeURIComponent(result.path)}`}
             download
-            className="
-              inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-0 px-3 sm:py-1.5 rounded-md
-              bg-accent-200 dark:bg-accent-500/10
-              text-accent-800 dark:text-accent-500
-              text-xs font-display font-semibold
-              hover:bg-accent-300 dark:hover:bg-accent-500/20
-              transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] border border-accent-500 dark:border-transparent
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
-            "
+            className="ghost cv-save"
           >
-            <svg
-              aria-hidden="true"
-              className="w-3.5 h-3.5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-              />
-            </svg>
+            <DownloadSimple size={19} aria-hidden="true" />
             Guardar fichero
           </a>
         </div>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-100 dark:bg-danger/5 border-2 border-red-600 dark:border dark:border-danger/20 text-sm text-red-800 dark:text-red-400"
-        >
-          {error}
-        </div>
-      )}
-    </div>
+      {errorRow}
+    </section>
+  );
+}
+
+// Dos flechas que, al convertir, se mueven en cinta (la de arriba sale por la derecha y reentra por la izquierda)
+function ConvertArrows({ busy }: { busy: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`cv-arrows block overflow-hidden ${busy ? 'is-conv' : ''}`}
+    >
+      <g className="cv-a">
+        <path d="M5 8.5h13" />
+        <path d="m14.5 5 3.5 3.5-3.5 3.5" />
+      </g>
+      <g className="cv-b">
+        <path d="M19 15.5H6" />
+        <path d="m9.5 12-3.5 3.5 3.5 3.5" />
+      </g>
+    </svg>
   );
 }

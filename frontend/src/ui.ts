@@ -47,3 +47,69 @@ export function selectedCountLabel(count: number): string {
 export function shouldAnimateBar(previous: number, next: number): boolean {
   return next >= previous;
 }
+
+// ¿Es Ctrl+Enter o Cmd+Enter (sin Alt ni Mayús) y no una composición de texto?
+export function isSubmitShortcut(event: {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  isComposing?: boolean;
+}): boolean {
+  if (event.key !== 'Enter' || event.isComposing) return false;
+  if (event.shiftKey || event.altKey) return false;
+  return Boolean(event.ctrlKey || event.metaKey);
+}
+
+// Textos del contador de enlaces; null en la parte que no hay que mostrar
+export function linkCounterParts(
+  valid: number,
+  invalid: number,
+): { valid: string | null; invalid: string | null } {
+  return {
+    valid: valid > 0 ? `${valid} ${valid === 1 ? 'enlace válido' : 'enlaces válidos'}` : null,
+    invalid:
+      invalid > 0 ? `${invalid} ${invalid === 1 ? 'no reconocido' : 'no reconocidos'}` : null,
+  };
+}
+
+export type StatusTone = 'connecting' | 'checking' | 'ok' | 'error';
+
+export interface StatusPillState {
+  tone: StatusTone;
+  label: string;
+  ytdlp: boolean;
+  ffmpeg: boolean;
+  // Conectado pero el servidor aún no ha contestado a /api/health
+  checking: boolean;
+}
+
+// Qué enseña la pastilla de estado: conectando, todo bien o algo falla (conexión o dependencias)
+export function statusPillState(
+  connected: boolean,
+  serverStatus: { dependencies: { ytdlp: boolean; ffmpeg: boolean } } | null,
+): StatusPillState {
+  if (!serverStatus) {
+    if (connected) {
+      return { tone: 'checking', label: 'Conectado', ytdlp: false, ffmpeg: false, checking: true };
+    }
+    return {
+      tone: 'connecting',
+      label: 'Conectando con el servidor…',
+      ytdlp: false,
+      ffmpeg: false,
+      checking: false,
+    };
+  }
+  const deps = serverStatus.dependencies || { ytdlp: false, ffmpeg: false };
+  const ytdlp = Boolean(deps.ytdlp);
+  const ffmpeg = Boolean(deps.ffmpeg);
+  return {
+    tone: connected && ytdlp && ffmpeg ? 'ok' : 'error',
+    label: connected ? 'Conectado' : 'Desconectado',
+    ytdlp,
+    ffmpeg,
+    checking: false,
+  };
+}

@@ -101,3 +101,25 @@ export function formatForKind(format: string, kind: FormatKind): string {
 export function showExtractHint(fileKind: FormatKind | null, outputKind: FormatKind): boolean {
   return fileKind === 'video' && outputKind === 'video';
 }
+
+export interface FormatGroup {
+  name: string;
+  items: FormatOption[];
+}
+
+// Grupos del desplegable: el audio se divide en comprimido y sin pérdida; el vídeo es un solo grupo
+const LOSSLESS = new Set(['flac', 'wav']);
+
+export function formatGroups(kind: FormatKind): FormatGroup[] {
+  const items = formatsOfKind(kind);
+  if (kind === 'video') return [{ name: 'Vídeo', items }];
+  return [
+    { name: 'Comprimido', items: items.filter((f) => !LOSSLESS.has(f.value)) },
+    { name: 'Sin pérdida', items: items.filter((f) => LOSSLESS.has(f.value)) },
+  ];
+}
+
+// Nombre corto en monoespaciada: "OGG Vorbis" → "OGG"
+export function formatShortLabel(format: FormatOption): string {
+  return format.label.split(' ')[0];
+}

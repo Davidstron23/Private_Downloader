@@ -1,106 +1,154 @@
+import { useId } from 'react';
 import { useTheme } from '../hooks/useTheme';
+import { themeVisuals } from '../themeMorph';
+
+// Ocho rayos del sol, calculados una vez
+const RAYS = [0, 45, 90, 135, 180, 225, 270, 315].map((angle) => {
+  const rad = (angle * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return {
+    angle,
+    x1: (12 + 8.6 * cos).toFixed(2),
+    y1: (12 + 8.6 * sin).toFixed(2),
+    x2: (12 + 10.8 * cos).toFixed(2),
+    y2: (12 + 10.8 * sin).toFixed(2),
+  };
+});
+
+const CLOUD_PATH = 'M4 9h7.6a3.2 3.2 0 0 0 .4-6.4A4 4 0 0 0 4.4 2.9 3.05 3.05 0 0 0 4 9z';
+
+function Cloud() {
+  return (
+    <svg
+      viewBox="0 0 15 9"
+      width="100%"
+      height="100%"
+      fill="currentColor"
+      aria-hidden="true"
+      className="block"
+    >
+      <path d={CLOUD_PATH} />
+    </svg>
+  );
+}
+
+// Sol que se transforma en luna: el núcleo crece, los rayos se recogen y un mordisco circular entra
+function MorphIcon({ dark, maskId }: { dark: boolean; maskId: string }) {
+  const v = themeVisuals(dark);
+  return (
+    <svg
+      className="tm-svg"
+      viewBox="0 0 24 24"
+      width={16}
+      height={16}
+      aria-hidden="true"
+      style={{ transform: v.spin }}
+    >
+      <mask id={maskId}>
+        <rect x="-4" y="-4" width="32" height="32" fill="white" />
+        <circle
+          className="tm-bite"
+          cx="12"
+          cy="12"
+          r="8.2"
+          fill="black"
+          style={{ transform: v.bite }}
+        />
+      </mask>
+      <circle
+        className="tm-core"
+        cx="12"
+        cy="12"
+        r="8.5"
+        fill="currentColor"
+        mask={`url(#${maskId})`}
+        style={{ transform: v.core }}
+      />
+      <g
+        className="tm-rays"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        style={{ transform: v.rays, opacity: v.raysOpacity }}
+      >
+        {RAYS.map((r) => (
+          <line key={r.angle} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+        ))}
+      </g>
+    </svg>
+  );
+}
 
 export default function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const isDark = theme === 'dark';
+  const dark = theme === 'dark';
+  const v = themeVisuals(dark);
+  // useId devuelve ":r1:"; los dos puntos dan guerra dentro de url(#…)
+  const maskId = `tm-${useId().replace(/:/g, '')}`;
 
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={dark}
+      aria-label="Modo oscuro"
       onClick={toggleTheme}
-      className="
-        relative shrink-0 flex items-center justify-center
-        before:absolute before:-inset-2 before:content-['']
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900
-        w-14 h-7 rounded-full
-        bg-surface-light-200 dark:bg-surface-800
-        border border-surface-light-300 dark:border-surface-600
-        hover:border-accent-400 dark:hover:border-accent-500/60
-        transition-colors duration-150 active:scale-[0.97]
-        group
-      "
-      aria-label={isDark ? 'Activar modo claro' : 'Activar modo oscuro'}
+      className="ts"
     >
-      {/* Track glow effect */}
-      <div
-        className={`
-        absolute inset-0 rounded-full opacity-0 group-hover:opacity-100
-        transition-opacity duration-150
-        ${isDark ? 'bg-accent-500/5' : 'bg-warn/5'}
-      `}
-      />
-
-      {/* Sliding toggle */}
-      <div
-        className={`
-        absolute left-1 w-5 h-5 rounded-full
-        flex items-center justify-center
-        transition-transform duration-200 ease-out
-        ${
-          isDark
-            ? 'translate-x-7 bg-accent-500 shadow-lg shadow-accent-500/20'
-            : 'translate-x-0 bg-warn shadow-lg shadow-warn/20'
-        }
-      `}
-      >
-        {/* Icon with rotation */}
-        <div
-          className={`
-          transition-transform duration-200
-          ${isDark ? 'rotate-0' : 'rotate-180'}
-        `}
-        >
-          {isDark ? (
-            // Moon icon
-            <svg
-              aria-hidden="true"
-              className="w-3 h-3 text-surface-950"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
-            </svg>
-          ) : (
-            // Sun icon
-            <svg
-              aria-hidden="true"
-              className="w-3 h-3 text-surface-950"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"
-                clipRule="evenodd"
-              />
-            </svg>
-          )}
-        </div>
-      </div>
-
-      {/* Optional: Subtle icons on track */}
-      <div className="absolute inset-0 flex items-center justify-between px-2 pointer-events-none">
-        <svg
+      <span className="ts-track" style={{ backgroundColor: v.trackBg }}>
+        <span
+          className="ts-cloud"
           aria-hidden="true"
-          className="w-3 h-3 text-warn/30 dark:text-warn/10 transition-colors"
-          fill="currentColor"
-          viewBox="0 0 20 20"
+          style={{
+            right: 9,
+            top: 9,
+            width: 15,
+            height: 9,
+            opacity: v.cloudOpacity,
+            transform: dark ? 'translateX(10px) scale(0.7)' : 'none',
+          }}
         >
-          <path
-            fillRule="evenodd"
-            d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"
-            clipRule="evenodd"
+          <Cloud />
+        </span>
+        <span
+          className="ts-cloud"
+          aria-hidden="true"
+          style={{
+            right: 19,
+            top: 21,
+            width: 10,
+            height: 6,
+            opacity: v.cloudOpacity2,
+            transform: dark ? 'translateX(10px) scale(0.7)' : 'none',
+          }}
+        >
+          <Cloud />
+        </span>
+        {[
+          { left: 13, top: 10, size: 3 },
+          { left: 22, top: 19, size: 2 },
+          { left: 15, top: 24, size: 2 },
+        ].map((star) => (
+          <span
+            key={`${star.left}-${star.top}`}
+            className="ts-star"
+            aria-hidden="true"
+            style={{
+              left: star.left,
+              top: star.top,
+              width: star.size,
+              height: star.size,
+              opacity: v.starOpacity,
+              transform: dark ? 'translateY(0) scale(1)' : 'translateY(3px) scale(0.4)',
+            }}
           />
-        </svg>
-        <svg
-          aria-hidden="true"
-          className="w-3 h-3 text-accent-500/30 dark:text-accent-500/10 transition-colors"
-          fill="currentColor"
-          viewBox="0 0 20 20"
-        >
-          <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
-        </svg>
-      </div>
+        ))}
+        <span className="ts-knob" style={{ backgroundColor: v.knobBg, transform: v.knob }}>
+          <MorphIcon dark={dark} maskId={maskId} />
+        </span>
+      </span>
     </button>
   );
 }

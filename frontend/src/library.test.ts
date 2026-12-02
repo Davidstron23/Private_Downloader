@@ -9,6 +9,10 @@ import {
   selectionState,
   setAllSelected,
   libraryCounterText,
+  relativeDate,
+  pageWindow,
+  libraryRangeText,
+  PAGE_SIZES,
 } from './library';
 
 const files = [
@@ -264,5 +268,89 @@ describe('libraryCounterText', () => {
     expect(libraryCounterText(3, 111)).toBe('3 de 111 ficheros');
     expect(libraryCounterText(0, 111)).toBe('0 de 111 ficheros');
     expect(libraryCounterText(0, 1)).toBe('0 de 1 fichero');
+  });
+});
+
+describe('PAGE_SIZES', () => {
+  it('ofrece 15, 30 y 60 por página', () => {
+    expect([...PAGE_SIZES]).toEqual([15, 30, 60]);
+  });
+});
+
+describe('relativeDate', () => {
+  const now = new Date(2026, 10, 24, 15, 0, 0); // 24-nov-2026, por la tarde
+  const daysAgo = (n: number, hour = 23): string =>
+    new Date(2026, 10, 24 - n, hour, 30).toISOString();
+
+  it('hoy y ayer cuentan por día natural, no por 24 horas', () => {
+    expect(relativeDate(new Date(2026, 10, 24, 0, 5).toISOString(), now)).toBe('hoy');
+    expect(relativeDate(daysAgo(1), now)).toBe('ayer');
+    expect(relativeDate(daysAgo(1, 0), now)).toBe('ayer');
+  });
+
+  it('de 2 a 6 días usa días', () => {
+    expect(relativeDate(daysAgo(2), now)).toBe('hace 2 días');
+    expect(relativeDate(daysAgo(6), now)).toBe('hace 6 días');
+  });
+
+  it('de 7 a 29 días usa semanas, con singular', () => {
+    expect(relativeDate(daysAgo(7), now)).toBe('hace 1 semana');
+    expect(relativeDate(daysAgo(14), now)).toBe('hace 2 semanas');
+    expect(relativeDate(daysAgo(29), now)).toBe('hace 4 semanas');
+  });
+
+  it('de 30 a 364 días usa meses, con singular', () => {
+    expect(relativeDate(daysAgo(30), now)).toBe('hace 1 mes');
+    expect(relativeDate(daysAgo(75), now)).toBe('hace 2 meses');
+    expect(relativeDate(daysAgo(364), now)).toBe('hace 12 meses');
+  });
+
+  it('a partir de un año usa años, con singular', () => {
+    expect(relativeDate(daysAgo(365), now)).toBe('hace 1 año');
+    expect(relativeDate(daysAgo(800), now)).toBe('hace 2 años');
+  });
+
+  it('una fecha futura cuenta como hoy y una inválida da cadena vacía', () => {
+    expect(relativeDate(new Date(2026, 10, 26).toISOString(), now)).toBe('hoy');
+    expect(relativeDate('no-es-una-fecha', now)).toBe('');
+  });
+});
+
+describe('pageWindow', () => {
+  it('con pocas páginas las muestra todas', () => {
+    expect(pageWindow(1, 1)).toEqual([1]);
+    expect(pageWindow(2, 3)).toEqual([1, 2, 3]);
+    expect(pageWindow(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('cerca del principio abre elipsis solo al final', () => {
+    expect(pageWindow(1, 12)).toEqual([1, 2, 3, 4, 5, 'gap', 12]);
+    expect(pageWindow(4, 12)).toEqual([1, 2, 3, 4, 5, 'gap', 12]);
+  });
+
+  it('en medio abre elipsis a ambos lados', () => {
+    expect(pageWindow(5, 12)).toEqual([1, 'gap', 4, 5, 6, 'gap', 12]);
+    expect(pageWindow(6, 12)).toEqual([1, 'gap', 5, 6, 7, 'gap', 12]);
+  });
+
+  it('cerca del final abre elipsis solo al principio', () => {
+    expect(pageWindow(9, 12)).toEqual([1, 'gap', 8, 9, 10, 11, 12]);
+    expect(pageWindow(12, 12)).toEqual([1, 'gap', 8, 9, 10, 11, 12]);
+  });
+
+  it('ajusta una página fuera de rango', () => {
+    expect(pageWindow(99, 12)).toEqual([1, 'gap', 8, 9, 10, 11, 12]);
+    expect(pageWindow(0, 12)).toEqual([1, 2, 3, 4, 5, 'gap', 12]);
+  });
+});
+
+describe('libraryRangeText', () => {
+  it('muestra el rango de la página', () => {
+    expect(libraryRangeText(1, 15, 24)).toBe('1–15 de 24');
+    expect(libraryRangeText(2, 15, 24)).toBe('16–24 de 24');
+  });
+
+  it('sin resultados muestra 0 de 0', () => {
+    expect(libraryRangeText(1, 15, 0)).toBe('0 de 0');
   });
 });
