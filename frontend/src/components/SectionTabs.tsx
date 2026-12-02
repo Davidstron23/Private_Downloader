@@ -1,10 +1,17 @@
-import { KeyboardEvent } from 'react';
+import { KeyboardEvent, ReactNode } from 'react';
+import { DownloadSimple, Swap, VinylRecord } from '@phosphor-icons/react';
 import { SECTIONS, Section, nextSection } from '../sections';
 
 interface SectionTabsProps {
   active: Section;
   onChange: (section: Section) => void;
 }
+
+const ICONS: Record<Section, ReactNode> = {
+  download: <DownloadSimple size={21} weight="regular" aria-hidden="true" />,
+  convert: <Swap size={21} weight="duotone" aria-hidden="true" />,
+  library: <VinylRecord size={21} weight="duotone" aria-hidden="true" />,
+};
 
 export default function SectionTabs({ active, onChange }: SectionTabsProps) {
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: Section) => {
@@ -19,7 +26,7 @@ export default function SectionTabs({ active, onChange }: SectionTabsProps) {
     <div
       role="tablist"
       aria-label="Secciones"
-      className="flex gap-1 border-b-2 border-surface-light-300 dark:border-surface-800"
+      className="flex gap-1 shadow-[inset_0_-1px_0_var(--edge)]"
     >
       {SECTIONS.map(({ id, label }) => {
         const selected = id === active;
@@ -34,17 +41,9 @@ export default function SectionTabs({ active, onChange }: SectionTabsProps) {
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(id)}
             onKeyDown={(e) => handleKeyDown(e, id)}
-            className={`
-              -mb-0.5 px-4 py-3 text-sm font-display font-semibold cursor-pointer
-              border-b-2 rounded-t-lg transition-colors duration-150 active:scale-[0.97]
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500
-              ${
-                selected
-                  ? 'border-accent-600 dark:border-accent-400 text-accent-800 dark:text-accent-400 bg-white/60 dark:bg-surface-800/60'
-                  : 'border-transparent text-slate-700 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-300'
-              }
-            `}
+            className="tab rounded-t-lg"
           >
+            <span className={`hidden sm:flex ${selected ? 'text-accent' : ''}`}>{ICONS[id]}</span>
             {label}
           </button>
         );

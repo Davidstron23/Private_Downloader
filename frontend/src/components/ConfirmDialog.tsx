@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, MouseEvent, SyntheticEvent } from 'react';
+import { Trash } from '@phosphor-icons/react';
+import './library.css';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -55,13 +57,6 @@ export default function ConfirmDialog({
     if (fromBackdrop && e.target === dialogRef.current) onCancel();
   };
 
-  const baseButton =
-    'px-4 py-2 rounded-lg text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-surface-900 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100';
-  const cancelClass = `${baseButton} bg-white dark:bg-surface-800 border-2 border-surface-light-500 dark:border dark:border-surface-700 text-slate-900 dark:text-zinc-200 hover:bg-surface-light-200 dark:hover:bg-surface-700 focus-visible:ring-accent-500`;
-  const confirmClass = danger
-    ? `${baseButton} bg-red-700 border-2 border-red-700 text-white hover:bg-red-800 hover:border-red-800 focus-visible:ring-red-600`
-    : `${baseButton} bg-accent-500 border-2 border-accent-500 text-slate-950 hover:bg-accent-400 focus-visible:ring-accent-500`;
-
   return (
     <dialog
       ref={dialogRef}
@@ -70,22 +65,33 @@ export default function ConfirmDialog({
       onCancel={handleCancel}
       onMouseDown={handleMouseDown}
       onClick={handleClick}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl p-0 bg-white dark:bg-surface-800 text-slate-900 dark:text-zinc-100 border-2 border-surface-light-500 dark:border dark:border-surface-700 shadow-2xl"
+      className="lib-dlg"
     >
-      <div className="flex flex-col gap-4 p-5">
-        <div className="flex flex-col gap-2">
-          <h2 id={titleId} className="font-display font-bold text-base">
-            {title}
-          </h2>
-          <p id={messageId} className="text-sm text-slate-700 dark:text-zinc-300 break-words">
-            {message}
-          </p>
-        </div>
-        <div className="flex justify-end gap-2">
-          <button type="button" ref={cancelRef} onClick={onCancel} className={cancelClass}>
+      <div className="lib-dlg-body">
+        <span className="lib-dlg-tile" data-danger={danger} aria-hidden="true">
+          <Trash size={22} weight="duotone" />
+        </span>
+        <h2 id={titleId} className="lib-dlg-title">
+          {title}
+        </h2>
+        <p id={messageId} className="lib-dlg-msg">
+          {message}
+        </p>
+        <div className="lib-dlg-actions">
+          <button
+            type="button"
+            ref={cancelRef}
+            onClick={onCancel}
+            className="lib-dlg-btn lib-dlg-cancel"
+          >
             {cancelLabel}
           </button>
-          <button type="button" onClick={onConfirm} className={confirmClass}>
+          <button
+            type="button"
+            onClick={onConfirm}
+            data-danger={danger}
+            className="lib-dlg-btn lib-dlg-confirm"
+          >
             {confirmLabel}
           </button>
         </div>
