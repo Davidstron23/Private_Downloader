@@ -30,6 +30,7 @@ interface ConvertPanelProps {
 interface ConvertResult {
   filename: string;
   path: string;
+  sizeFormatted: string;
 }
 
 export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanelProps) {
@@ -125,7 +126,11 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
         const event = raw as ConvertEvent;
         if (event.type === 'progress') report('converting', event.percent);
         else if (event.type === 'done')
-          finish(null, { filename: event.filename, path: event.path });
+          finish(null, {
+            filename: event.filename,
+            path: event.path,
+            sizeFormatted: event.sizeFormatted,
+          });
         else if (event.type === 'error') finish(event.error);
       }
     };
@@ -395,7 +400,10 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
             <span className="truncate text-[14.5px] font-medium text-ink" title={result.filename}>
               {result.filename}
             </span>
-            <span className="font-data text-xs text-muted">{fileExtension(result.filename)}</span>
+            <span className="text-xs text-muted">
+              <span className="font-data">{fileExtension(result.filename)}</span> ·{' '}
+              {result.sizeFormatted}
+            </span>
           </div>
           <button type="button" className="ghost" onClick={removeFile}>
             Convertir otro

@@ -187,16 +187,30 @@ function probeCommand(candidate: YtdlpCommand): Promise<boolean> {
   });
 }
 
-let cachedYtdlp: YtdlpCommand | null = null;
-
 // Solo se guarda el acierto: si no hay yt-dlp se vuelve a buscar en la siguiente llamada,
-// así instalarlo con la app abierta funciona sin reiniciar.
-export async function resolveYtdlpCommand(): Promise<YtdlpCommand | null> {
-  if (cachedYtdlp) return cachedYtdlp;
-  const found = await findWorkingCommand(YTDLP_CANDIDATES, probeCommand);
-  if (found) cachedYtdlp = found;
-  return found;
+// así instalarlo con la app abierta funciona sin reiniciar. Las llamadas simultáneas
+// comparten la misma búsqueda en curso.
+export function createYtdlpResolver(
+  probe: (candidate: YtdlpCommand) => Promise<boolean>,
+  candidates: YtdlpCommand[] = YTDLP_CANDIDATES,
+): () => Promise<YtdlpCommand | null> {
+  let cached: YtdlpCommand | null = null;
+  let inFlight: Promise<YtdlpCommand | null> | null = null;
+  return () => {
+    if (cached) return Promise.resolve(cached);
+    inFlight ??= findWorkingCommand(candidates, probe)
+      .then((found) => {
+        if (found) cached = found;
+        return found;
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+    return inFlight;
+  };
 }
+
+export const resolveYtdlpCommand = createYtdlpResolver(probeCommand);
 
 const YTDLP_MISSING_MESSAGE =
   'yt-dlp no está instalado. Instálalo con "pip install yt-dlp" o descarga el ejecutable de yt-dlp.';

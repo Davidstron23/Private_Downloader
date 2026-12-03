@@ -10,8 +10,8 @@ describe('formatSize', () => {
 
   it('pasa a KB, MB y GB con hasta dos decimales', () => {
     expect(formatSize(1024)).toBe('1 KB');
-    expect(formatSize(1536)).toBe('1.5 KB');
-    expect(formatSize(5.25 * 1024 * 1024)).toBe('5.25 MB');
+    expect(formatSize(1536)).toBe('1,5 KB');
+    expect(formatSize(5.25 * 1024 * 1024)).toBe('5,25 MB');
     expect(formatSize(1024 ** 3)).toBe('1 GB');
   });
 

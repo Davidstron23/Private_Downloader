@@ -277,9 +277,9 @@ describe('formatBytes', () => {
 
   it('pasa a KB, MB y GB con hasta dos decimales', () => {
     expect(formatBytes(1024)).toBe('1 KB');
-    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(1536)).toBe('1,5 KB');
     expect(formatBytes(1024 * 1024)).toBe('1 MB');
-    expect(formatBytes(5.25 * 1024 * 1024)).toBe('5.25 MB');
+    expect(formatBytes(5.25 * 1024 * 1024)).toBe('5,25 MB');
     expect(formatBytes(1024 ** 3)).toBe('1 GB');
   });
 
