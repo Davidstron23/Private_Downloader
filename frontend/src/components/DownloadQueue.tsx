@@ -36,6 +36,7 @@ const PHASE_CONFIG: Record<string, PhaseConfig> = {
   complete: { label: 'Completado', text: 'text-ok', bar: 'is-rest' },
   error: { label: 'Error', text: 'text-danger', bar: '' },
   invalid: { label: 'Enlace no válido', text: 'text-danger', bar: '' },
+  cancelled: { label: 'Cancelado', text: 'text-muted', bar: 'is-rest' },
 };
 
 function KindGlyph({ kind }: { kind: FormatKind }) {
@@ -56,6 +57,7 @@ function DownloadItemRow({ data, format }: { data: DownloadItem; format: string 
   const failed = data.phase === 'error' || data.phase === 'invalid';
   const indeterminate = data.phase === 'starting';
   const complete = data.phase === 'complete';
+  const cancelled = data.phase === 'cancelled';
   const kind = (data.filename && fileKind(data.filename)) || kindOf(format);
   // La barra solo se anima al avanzar; si el porcentaje baja (cambio de fase) salta de golpe
   const [bar, setBar] = useState({ percent, animate: true });
@@ -100,7 +102,7 @@ function DownloadItemRow({ data, format }: { data: DownloadItem; format: string 
         )}
       </div>
 
-      {!failed && !complete && (
+      {!failed && !complete && !cancelled && (
         <div
           role="progressbar"
           aria-label={`Progreso de ${data.title || data.url}`}

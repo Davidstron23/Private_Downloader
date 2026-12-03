@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
+import { markCancelled } from '../queue';
 
 // ---- Types ----
 
@@ -7,7 +8,15 @@ export interface DownloadItem {
   url: string;
   title?: string;
   duration?: number;
-  phase: 'pending' | 'starting' | 'downloading' | 'converting' | 'complete' | 'error' | 'invalid';
+  phase:
+    | 'pending'
+    | 'starting'
+    | 'downloading'
+    | 'converting'
+    | 'complete'
+    | 'error'
+    | 'invalid'
+    | 'cancelled';
   percent: number;
   speed?: string;
   eta?: string;
@@ -179,6 +188,7 @@ export function useSocket(): UseSocketReturn {
     });
 
     socket.on('queue:cancelled', () => {
+      setDownloads((prev) => markCancelled(prev));
       setQueueDone(false);
       setQueueStatus(null);
     });
