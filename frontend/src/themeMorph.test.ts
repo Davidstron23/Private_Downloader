@@ -7,8 +7,8 @@ describe('themeVisuals', () => {
     expect(v.knob).toBe('translateX(32px)');
     expect(v.starOpacity).toBe(1);
     expect(v.cloudOpacity).toBe(0);
-    expect(v.trackBg).toBe('#E6E6EB');
-    expect(v.knobBg).toBe('#21222C');
+    expect(v.trackBg).toBe('#E9E2D3');
+    expect(v.knobBg).toBe('#0E201E');
   });
 
   it('de día: pomo a la izquierda, nubes visibles y estrellas ocultas', () => {
@@ -17,7 +17,7 @@ describe('themeVisuals', () => {
     expect(v.starOpacity).toBe(0);
     expect(v.cloudOpacity).toBe(0.95);
     expect(v.cloudOpacity2).toBe(0.75);
-    expect(v.trackBg).toBe('#D1CBF6');
+    expect(v.trackBg).toBe('#CFE8E2');
     expect(v.knobBg).toBe('#FFFFFF');
   });
 

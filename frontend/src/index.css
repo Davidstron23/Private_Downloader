@@ -7,22 +7,28 @@
    :root = tema claro, .dark = tema oscuro (clase en <html>)
    ========================================================================== */
 :root {
-  --bg: #f4f4f6;
-  --card: #ffffff;
-  --well: #f1f1f4;
+  --bg: #f5f1e8;
+  --card: #fffdf8;
+  --well: #f0ebe0;
   --thumb: #ffffff;
-  --edge: rgba(16, 17, 24, 0.09);
-  --edge2: rgba(16, 17, 24, 0.16);
-  --ink: #121318;
-  --muted: #575a66;
-  --faint: #8b8e99;
-  --accent: #5b45e0;
-  --fill: #4534aa;
+  --edge: rgba(16, 34, 31, 0.1);
+  --edge2: rgba(16, 34, 31, 0.17);
+  --ink: #10221f;
+  --muted: #4c5f5b;
+  --faint: #7f8f8a;
+  --accent: #1f6f68;
+  --fill: #17574f;
   --on-accent: #ffffff;
-  --isle: #efecfc;
-  --isle-ink: #5b45e0;
-  --soft: #f0eefc;
-  --ring: #5b45e066;
+  /* Acción principal y progreso: ámbar en ambos temas (el texto ámbar no pasa contraste sobre crema) */
+  --action: #f5b33e;
+  --action-fill: #e8961a;
+  --on-action: #1c1404;
+  --progress: #e8961a;
+  --knob-ink: #e8961a;
+  --isle: #e1efea;
+  --isle-ink: #1f6f68;
+  --soft: #e6f1ed;
+  --ring: #1f6f6866;
   --ok: #138a52;
   --ok-soft: rgba(19, 138, 82, 0.14);
   --danger: #c4314b;
@@ -37,22 +43,27 @@
 }
 
 .dark {
-  --bg: #0c0d11;
-  --card: #14151b;
-  --well: #0f1015;
-  --thumb: #21222c;
+  --bg: #081615;
+  --card: #0e201e;
+  --well: #0a1918;
+  --thumb: #16302d;
   --edge: rgba(255, 255, 255, 0.075);
   --edge2: rgba(255, 255, 255, 0.13);
-  --ink: #f3f3f6;
-  --muted: #a3a5af;
-  --faint: #70737e;
-  --accent: #8b80ff;
-  --fill: #a59cff;
-  --on-accent: #0a0a10;
-  --isle: #242240;
-  --isle-ink: #a299ff;
-  --soft: #201f37;
-  --ring: #8b80ff80;
+  --ink: #f3efe6;
+  --muted: #a3b5b0;
+  --faint: #6d827d;
+  --accent: #ffc857;
+  --fill: #ffd98a;
+  --on-accent: #1c1404;
+  --action: #ffc857;
+  --action-fill: #ffd98a;
+  --on-action: #1c1404;
+  --progress: #ffc857;
+  --knob-ink: #ffc857;
+  --isle: #143a36;
+  --isle-ink: #8fdccf;
+  --soft: #10302c;
+  --ring: #ffc85780;
   --ok: #5bd69a;
   --ok-soft: rgba(91, 214, 154, 0.16);
   --danger: #ff8a9b;
@@ -111,13 +122,14 @@ body {
   width: 6px;
 }
 ::-webkit-scrollbar-track {
-  @apply bg-surface-light-200 dark:bg-surface-900;
+  background: var(--well);
 }
 ::-webkit-scrollbar-thumb {
-  @apply bg-surface-light-400 dark:bg-surface-700 rounded;
+  background: var(--edge2);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-accent-500;
+  background: var(--accent);
 }
 
 /* SMOOTH SCROLL */
@@ -147,6 +159,11 @@ html {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+  .pd-bar,
+  .pd-eq .pd-bar {
+    animation: none !important;
+    transition: none !important;
   }
   .sw-thumb,
   .ts-knob,
@@ -318,17 +335,64 @@ html {
     }
   }
 
-  /* Cabecera */
-  .mark {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
-    color: var(--accent);
-    background: var(--soft);
-    box-shadow: inset 0 0 0 1px var(--edge);
+  /* Cabecera: banda de marca igual en claro y oscuro; la torre sobresale por arriba */
+  .brand-band {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+    padding: 14px 20px 14px 112px;
+    border-radius: 20px;
+    background: linear-gradient(120deg, #135a55, #072927);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .brand-tower {
+    position: absolute;
+    left: 14px;
+    bottom: 8px;
+    width: 92px;
+    height: 92px;
+    pointer-events: none;
+  }
+  @media (max-width: 439.98px) {
+    .brand-band {
+      padding-left: 92px;
+    }
+    .brand-tower {
+      width: 72px;
+      height: 72px;
+    }
+  }
+
+  /* Ecualizador de la torre: las barras ámbar laten mientras hay descargas en curso */
+  .pd-bar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition: transform 400ms ease-out;
+  }
+  .pd-eq .pd-bar {
+    animation: pd-eq 1.1s ease-in-out infinite alternate;
+  }
+  .pd-eq .pd-bar:nth-of-type(1) {
+    animation-duration: 1.1s;
+    animation-delay: -0.2s;
+  }
+  .pd-eq .pd-bar:nth-of-type(2) {
+    animation-duration: 0.9s;
+    animation-delay: -0.6s;
+  }
+  .pd-eq .pd-bar:nth-of-type(3) {
+    animation-duration: 1.4s;
+    animation-delay: -0.1s;
+  }
+  .pd-eq .pd-bar:nth-of-type(4) {
+    animation-duration: 1s;
+    animation-delay: -0.8s;
+  }
+  .pd-eq .pd-bar:nth-of-type(5) {
+    animation-duration: 1.25s;
+    animation-delay: -0.4s;
   }
 
   /* Pestañas */
@@ -562,8 +626,9 @@ html {
   .ts:focus-visible {
     outline: none;
   }
+  /* El interruptor vive sobre la banda verde oscuro en ambos temas: foco ámbar fijo */
   .ts:focus-visible .ts-track {
-    outline: 2px solid var(--accent);
+    outline: 2px solid #ffc857;
     outline-offset: 3px;
   }
   .ts-track {
@@ -586,7 +651,7 @@ html {
     width: 28px;
     height: 28px;
     border-radius: 999px;
-    color: var(--accent);
+    color: var(--knob-ink);
     box-shadow:
       0 1px 2px rgba(10, 10, 16, 0.25),
       0 3px 8px -2px rgba(10, 10, 16, 0.3);
@@ -643,8 +708,8 @@ html {
     font: inherit;
     font-size: 15px;
     font-weight: 600;
-    color: var(--on-accent);
-    background: var(--accent);
+    color: var(--on-action);
+    background: var(--action);
     cursor: pointer;
     transition:
       transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -662,7 +727,7 @@ html {
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    background: var(--fill);
+    background: var(--action-fill);
     clip-path: inset(0 100% 0 0 round 999px);
     transition:
       clip-path 240ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -809,13 +874,21 @@ html {
     position: absolute;
     inset: 0 auto 0 0;
     border-radius: inherit;
-    background: var(--accent);
+    background: var(--progress);
   }
   .bar-fill.is-rest {
     opacity: 0.45;
   }
 }
 
+@keyframes pd-eq {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.55);
+  }
+}
 @keyframes isle-pop {
   0% {
     transform: translateY(0) scale(1);
@@ -868,68 +941,6 @@ html {
   50% {
     box-shadow: 0 0 0 5px var(--ok-soft);
   }
-}
-
-/* GLOW EFFECTS (los usan Convertir y Biblioteca hasta su rediseño) */
-.glow-accent {
-  box-shadow:
-    0 0 20px rgba(0, 229, 153, 0.15),
-    0 0 60px rgba(0, 229, 153, 0.05);
-}
-
-.glow-accent-strong {
-  box-shadow:
-    0 0 20px rgba(0, 229, 153, 0.3),
-    0 0 60px rgba(0, 229, 153, 0.1),
-    0 0 100px rgba(0, 229, 153, 0.05);
-}
-
-.glow-accent-light {
-  box-shadow:
-    0 0 15px rgba(0, 229, 153, 0.2),
-    0 0 40px rgba(0, 229, 153, 0.08);
-}
-
-/* DRAG & DROP ACTIVE (Convertir) */
-.drop-active {
-  @apply border-accent-500 dark:border-accent-400 !important;
-  background-color: rgba(0, 229, 153, 0.05) !important;
-}
-
-/* GRADIENT BACKGROUNDS */
-.gradient-accent {
-  background: linear-gradient(
-    135deg,
-    rgba(0, 229, 153, 0.1) 0%,
-    rgba(0, 229, 153, 0.05) 50%,
-    transparent 100%
-  );
-}
-
-.gradient-radial-accent {
-  background: radial-gradient(circle at top right, rgba(0, 229, 153, 0.08) 0%, transparent 60%);
-}
-
-/* GLASSMORPHISM EFFECT */
-.glass {
-  @apply backdrop-blur-md bg-white/70 dark:bg-surface-900/70
-         border border-surface-light-300/50 dark:border-surface-700/50;
-}
-
-/* ANIMATIONS */
-@keyframes shimmer {
-  0% {
-    background-position: -1000px 0;
-  }
-  100% {
-    background-position: 1000px 0;
-  }
-}
-
-.shimmer {
-  animation: shimmer 2s infinite linear;
-  background: linear-gradient(90deg, transparent 0%, rgba(0, 229, 153, 0.1) 50%, transparent 100%);
-  background-size: 1000px 100%;
 }
 
 /* DIÁLOGO DE CONFIRMACIÓN: entrada y salida suaves con <dialog> nativo */

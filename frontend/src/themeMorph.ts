@@ -23,8 +23,8 @@ const SPIN = 25;
 export function themeVisuals(dark: boolean): ThemeVisuals {
   return {
     knob: dark ? 'translateX(32px)' : 'translateX(0px)',
-    trackBg: dark ? '#E6E6EB' : '#D1CBF6',
-    knobBg: dark ? '#21222C' : '#FFFFFF',
+    trackBg: dark ? '#E9E2D3' : '#CFE8E2',
+    knobBg: dark ? '#0E201E' : '#FFFFFF',
     starOpacity: dark ? 1 : 0,
     cloudOpacity: dark ? 0 : 0.95,
     cloudOpacity2: dark ? 0 : 0.75,

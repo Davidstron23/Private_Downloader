@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { classifyLinks } from './utils/fileParser';
 import { downloadDisabledReason } from './ui';
-import { DownloadSimple, Trash, X } from '@phosphor-icons/react';
+import { Trash, X } from '@phosphor-icons/react';
 import StatusBanner from './components/StatusBanner';
 import FormatSelector from './components/FormatSelector';
 import UrlInput from './components/UrlInput';
@@ -11,6 +11,7 @@ import ConvertPanel from './components/ConvertPanel';
 import FileLibrary from './components/FileLibrary';
 import ActionButton from './components/ActionButton';
 import ThemeToggle from './components/ThemeToggle';
+import BrandTower from './components/BrandTower';
 import SectionTabs from './components/SectionTabs';
 import { SECTIONS, Section, sectionFromHash } from './sections';
 
@@ -18,6 +19,7 @@ export default function App() {
   const [urlText, setUrlText] = useState<string>('');
   const [format, setFormat] = useState<string>('mp3');
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [isConverting, setIsConverting] = useState<boolean>(false);
   const [libraryRefresh, setLibraryRefresh] = useState<number>(0);
   const [section, setSection] = useState<Section>(() => sectionFromHash(window.location.hash));
 
@@ -64,6 +66,13 @@ export default function App() {
     cancelDownload();
     setIsDownloading(false);
   };
+
+  // La torre del logo late mientras haya descargas (o una conversión) en curso
+  const brandActive =
+    isConverting ||
+    Array.from(downloads.values()).some(
+      (d) => d.phase === 'downloading' || d.phase === 'converting',
+    );
 
   const parsedUrls = classifyLinks(urlText).valid;
   const canStart = parsedUrls.length > 0 && isConnected && !isDownloading;
@@ -123,15 +132,13 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[720px] flex-col gap-7 px-4 py-12 sm:px-6">
-      <header className="flex items-center gap-3.5">
-        <span className="mark">
-          <DownloadSimple size={22} weight="regular" aria-hidden="true" />
-        </span>
+      <header className="brand-band">
+        <BrandTower active={brandActive} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h1 className="m-0 text-xl font-semibold leading-tight tracking-[-0.01em] text-ink">
+          <h1 className="m-0 text-xl font-semibold leading-tight tracking-[-0.01em] text-[#F7F0E2]">
             Private Downloader
           </h1>
-          <p className="m-0 text-[12.5px] text-muted">
+          <p className="m-0 text-[12.5px] text-[rgba(247,240,226,0.72)]">
             <span className="whitespace-nowrap">Sin anuncios</span> ·{' '}
             <span className="whitespace-nowrap">Sin rastreo</span> ·{' '}
             <span className="whitespace-nowrap">Tu música, tus reglas</span>
@@ -175,7 +182,10 @@ export default function App() {
 
         {section === 'convert' && (
           <div role="tabpanel" id="panel-convert" aria-labelledby="tab-convert">
-            <ConvertPanel onConverted={() => setLibraryRefresh((prev) => prev + 1)} />
+            <ConvertPanel
+              onConverted={() => setLibraryRefresh((prev) => prev + 1)}
+              onBusyChange={setIsConverting}
+            />
           </div>
         )}
 
