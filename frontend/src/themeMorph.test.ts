@@ -7,8 +7,8 @@ describe('themeVisuals', () => {
     expect(v.knob).toBe('translateX(32px)');
     expect(v.starOpacity).toBe(1);
     expect(v.cloudOpacity).toBe(0);
-    expect(v.trackBg).toBe('#0A2E2B');
-    expect(v.knobBg).toBe('#F7F0E2');
+    expect(v.trackBg).toBe('#E9E2D3');
+    expect(v.knobBg).toBe('#0E201E');
   });
 
   it('de día: pomo a la izquierda, nubes visibles y estrellas ocultas', () => {

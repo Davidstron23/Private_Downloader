@@ -60,7 +60,7 @@
   --action-fill: #ffd98a;
   --on-action: #1c1404;
   --progress: #ffc857;
-  --knob-ink: #135a55;
+  --knob-ink: #ffc857;
   --isle: #143a36;
   --isle-ink: #8fdccf;
   --soft: #10302c;
@@ -373,10 +373,11 @@ html {
   @media (max-width: 439.98px) {
     .brand-band {
       gap: 10px;
-      padding-left: 84px;
+      padding-left: 76px;
       padding-right: 14px;
     }
     .brand-tower {
+      left: 6px;
       width: 64px;
       height: 64px;
     }
@@ -708,7 +709,7 @@ html {
   .ts-star {
     position: absolute;
     border-radius: 999px;
-    background: rgba(247, 240, 226, 0.6);
+    background: #7d808c;
     transition:
       opacity 500ms ease,
       transform 650ms cubic-bezier(0.77, 0, 0.175, 1);
@@ -730,6 +731,17 @@ html {
     transition:
       transform 650ms cubic-bezier(0.77, 0, 0.175, 1),
       opacity 450ms ease;
+  }
+  /* Noche en escritorio: pista y pomo del diseño anterior (el botón compacto móvil no cambia) */
+  @media (min-width: 440px) {
+    .dark .ts-track {
+      box-shadow: inset 0 0 0 1px var(--edge);
+    }
+    .dark .ts-knob {
+      box-shadow:
+        0 1px 2px rgba(10, 10, 16, 0.25),
+        0 3px 8px -2px rgba(10, 10, 16, 0.3);
+    }
   }
   /* Móvil: el interruptor se reduce a un botón redondo con solo el sol o la luna.
      Los !important pisan los estilos en línea del track y del pomo (themeVisuals). */
