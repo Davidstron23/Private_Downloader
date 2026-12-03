@@ -1,4 +1,4 @@
-import { useMemo, useState, DragEvent, ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, DragEvent, ChangeEvent } from 'react';
 import { DownloadSimple, FileArrowUp, FilmStrip, Waveform, X } from '@phosphor-icons/react';
 import {
   CONVERTIBLE_EXTENSIONS,
@@ -23,6 +23,8 @@ import './convert.css';
 
 interface ConvertPanelProps {
   onConverted: () => void;
+  // Avisa a la cabecera de si hay una conversión en curso
+  onBusyChange?: (busy: boolean) => void;
 }
 
 interface ConvertResult {
@@ -30,7 +32,7 @@ interface ConvertResult {
   path: string;
 }
 
-export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
+export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanelProps) {
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<string>('mp3');
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
@@ -171,6 +173,10 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
 
   const sourceKind = file ? fileKind(file.name) : null;
   const isConverting = phase !== 'idle';
+  useEffect(() => {
+    onBusyChange?.(isConverting);
+    return () => onBusyChange?.(false);
+  }, [isConverting, onBusyChange]);
   const groups = useMemo(() => convertGroups(sourceKind ?? 'video'), [sourceKind]);
   const targetKind = kindOf(format);
   const hasOutcome = result !== null || error !== null;
@@ -313,7 +319,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
             style={{ boxShadow: 'inset 0 0 0 1px var(--edge)' }}
           >
             <span
-              className={`cv-fill absolute bottom-0 left-0 top-0 overflow-hidden rounded-full bg-accent ${isConverting ? 'is-live' : ''}`}
+              className={`cv-fill absolute bottom-0 left-0 top-0 overflow-hidden rounded-full bg-progress ${isConverting ? 'is-live' : ''}`}
               style={{
                 width: `${progress}%`,
                 boxShadow: isConverting
@@ -339,7 +345,7 @@ export default function ConvertPanel({ onConverted }: ConvertPanelProps) {
             <path d="m9 6 6 6-6 6" />
           </svg>
           <span
-            className={`cv-to inline-flex h-[30px] items-center rounded-[9px] px-[11px] font-data text-[12.5px] ${result ? 'bg-accent text-on-accent' : 'bg-soft text-accent'}`}
+            className={`cv-to inline-flex h-[30px] items-center rounded-[9px] px-[11px] font-data text-[12.5px] ${result ? 'bg-action text-on-action' : 'bg-soft text-accent'}`}
           >
             {targetLabel}
           </span>
