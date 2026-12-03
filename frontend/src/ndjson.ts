@@ -1,6 +1,6 @@
 export type ConvertEvent =
   | { type: 'progress'; percent: number | null }
-  | { type: 'done'; filename: string; path: string }
+  | { type: 'done'; filename: string; path: string; size: number; sizeFormatted: string }
   | { type: 'error'; error: string };
 
 // Parsea las líneas completas de un buffer NDJSON y devuelve la parte final incompleta.

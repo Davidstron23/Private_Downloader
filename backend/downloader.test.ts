@@ -6,6 +6,7 @@ import {
   DOWNLOADS_DIR,
   ytdlpCandidates,
   findWorkingCommand,
+  createYtdlpResolver,
   type YtdlpCommand,
 } from './downloader';
 
@@ -149,5 +150,49 @@ describe('findWorkingCommand', () => {
       return x === b;
     });
     expect(probed).toEqual(['a', 'b']);
+  });
+});
+
+describe('createYtdlpResolver', () => {
+  const a: YtdlpCommand = { command: 'a', baseArgs: [] };
+  const b: YtdlpCommand = { command: 'b', baseArgs: [] };
+
+  it('las llamadas simultáneas comparten la misma búsqueda', async () => {
+    const probed: string[] = [];
+    const resolve = createYtdlpResolver(
+      async (x) => {
+        probed.push(x.command);
+        return x === b;
+      },
+      [a, b],
+    );
+    const [r1, r2] = await Promise.all([resolve(), resolve()]);
+    expect(r1).toBe(b);
+    expect(r2).toBe(b);
+    expect(probed).toEqual(['a', 'b']);
+  });
+
+  it('no guarda el fallo: la siguiente llamada vuelve a buscar', async () => {
+    let installed = false;
+    let calls = 0;
+    const resolve = createYtdlpResolver(async () => {
+      calls++;
+      return installed;
+    }, [a]);
+    expect(await resolve()).toBeNull();
+    installed = true;
+    expect(await resolve()).toBe(a);
+    expect(calls).toBe(2);
+  });
+
+  it('guarda el acierto: no vuelve a probar', async () => {
+    let calls = 0;
+    const resolve = createYtdlpResolver(async () => {
+      calls++;
+      return true;
+    }, [a]);
+    await resolve();
+    expect(await resolve()).toBe(a);
+    expect(calls).toBe(1);
   });
 });
