@@ -24,7 +24,7 @@
   --action-fill: #e8961a;
   --on-action: #1c1404;
   --progress: #e8961a;
-  --knob-ink: #e8961a;
+  --knob-ink: #f2a12a;
   --isle: #e1efea;
   --isle-ink: #1f6f68;
   --soft: #e6f1ed;
@@ -52,18 +52,19 @@
   --ink: #f3efe6;
   --muted: #a3b5b0;
   --faint: #6d827d;
-  --accent: #ffc857;
-  --fill: #ffd98a;
-  --on-accent: #1c1404;
+  /* Acento menta en oscuro; el ámbar queda solo para la marca, el progreso y el botón */
+  --accent: #5ccfc0;
+  --fill: #8fdccf;
+  --on-accent: #04201d;
   --action: #ffc857;
   --action-fill: #ffd98a;
   --on-action: #1c1404;
   --progress: #ffc857;
-  --knob-ink: #ffc857;
+  --knob-ink: #135a55;
   --isle: #143a36;
   --isle-ink: #8fdccf;
   --soft: #10302c;
-  --ring: #ffc85780;
+  --ring: #5ccfc080;
   --ok: #5bd69a;
   --ok-soft: rgba(91, 214, 154, 0.16);
   --danger: #ff8a9b;
@@ -355,13 +356,49 @@ html {
     height: 92px;
     pointer-events: none;
   }
+  /* Ecualizador decorativo junto al título */
+  .brand-eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    flex: none;
+    padding-bottom: 2px;
+  }
+  .brand-eq i {
+    display: block;
+    width: 4px;
+    border-radius: 2px;
+    background: #ffc857;
+  }
   @media (max-width: 439.98px) {
     .brand-band {
-      padding-left: 92px;
+      gap: 10px;
+      padding-left: 84px;
+      padding-right: 14px;
     }
     .brand-tower {
-      width: 72px;
-      height: 72px;
+      width: 64px;
+      height: 64px;
+    }
+    .brand-title {
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .brand-title-row {
+      gap: 6px;
+    }
+    .brand-eq {
+      gap: 2px;
+    }
+    .brand-eq i {
+      width: 3px;
+    }
+  }
+  /* Con Sora 18 px el título ocupa ~176 px: por debajo de 400 px no cabe el ecualizador */
+  @media (max-width: 399.98px) {
+    .brand-eq {
+      display: none;
     }
   }
 
@@ -626,9 +663,9 @@ html {
   .ts:focus-visible {
     outline: none;
   }
-  /* El interruptor vive sobre la banda verde oscuro en ambos temas: foco ámbar fijo */
+  /* El interruptor vive sobre la banda verde oscuro en ambos temas: foco crema fijo */
   .ts:focus-visible .ts-track {
-    outline: 2px solid #ffc857;
+    outline: 2px solid #f7f0e2;
     outline-offset: 3px;
   }
   .ts-track {
@@ -639,7 +676,7 @@ html {
     height: 36px;
     overflow: hidden;
     border-radius: 999px;
-    box-shadow: inset 0 0 0 1px var(--edge);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     transition: background-color 650ms ease;
   }
   .ts-knob {
@@ -653,8 +690,8 @@ html {
     border-radius: 999px;
     color: var(--knob-ink);
     box-shadow:
-      0 1px 2px rgba(10, 10, 16, 0.25),
-      0 3px 8px -2px rgba(10, 10, 16, 0.3);
+      0 1px 2px rgba(0, 0, 0, 0.2),
+      0 2px 6px -2px rgba(0, 0, 0, 0.25);
     transition:
       transform 650ms cubic-bezier(0.77, 0, 0.175, 1),
       background-color 650ms ease,
@@ -671,7 +708,7 @@ html {
   .ts-star {
     position: absolute;
     border-radius: 999px;
-    background: #7d808c;
+    background: rgba(247, 240, 226, 0.6);
     transition:
       opacity 500ms ease,
       transform 650ms cubic-bezier(0.77, 0, 0.175, 1);
@@ -693,6 +730,41 @@ html {
     transition:
       transform 650ms cubic-bezier(0.77, 0, 0.175, 1),
       opacity 450ms ease;
+  }
+  /* Móvil: el interruptor se reduce a un botón redondo con solo el sol o la luna.
+     Los !important pisan los estilos en línea del track y del pomo (themeVisuals). */
+  @media (max-width: 439.98px) {
+    .ts {
+      width: 44px;
+    }
+    .ts-track {
+      top: 2px;
+      left: 2px;
+      width: 40px;
+      height: 40px;
+      background-color: rgba(255, 255, 255, 0.1) !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+    .ts-cloud,
+    .ts-star {
+      display: none;
+    }
+    .ts-knob {
+      top: 0;
+      left: 0;
+      width: 40px;
+      height: 40px;
+      background-color: transparent !important;
+      transform: none !important;
+      box-shadow: none;
+    }
+    .dark .ts-knob {
+      color: #f7f0e2;
+    }
+    .ts-knob .tm-svg {
+      width: 20px;
+      height: 20px;
+    }
   }
 
   /* Botón principal: relleno que avanza, isla con flecha */

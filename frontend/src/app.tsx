@@ -135,13 +135,20 @@ export default function App() {
       <header className="brand-band">
         <BrandTower active={brandActive} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h1 className="m-0 text-xl font-semibold leading-tight tracking-[-0.01em] text-[#F7F0E2]">
-            Private Downloader
-          </h1>
+          <div className="brand-title-row flex items-end gap-[10px]">
+            <h1 className="brand-title m-0 text-xl font-semibold leading-tight tracking-[-0.01em] text-[#F7F0E2]">
+              Private Downloader
+            </h1>
+            {/* Ecualizador decorativo, estático */}
+            <span className="brand-eq" aria-hidden="true">
+              {[8, 16, 22, 12, 18, 6].map((h, i) => (
+                <i key={i} style={{ height: h }} />
+              ))}
+            </span>
+          </div>
           <p className="m-0 text-[12.5px] text-[rgba(247,240,226,0.72)]">
             <span className="whitespace-nowrap">Sin anuncios</span> ·{' '}
-            <span className="whitespace-nowrap">Sin rastreo</span> ·{' '}
-            <span className="whitespace-nowrap">Tu música, tus reglas</span>
+            <span className="whitespace-nowrap">Sin rastreo</span>
           </p>
         </div>
         <ThemeToggle />

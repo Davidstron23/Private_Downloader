@@ -7,18 +7,18 @@ describe('themeVisuals', () => {
     expect(v.knob).toBe('translateX(32px)');
     expect(v.starOpacity).toBe(1);
     expect(v.cloudOpacity).toBe(0);
-    expect(v.trackBg).toBe('#E9E2D3');
-    expect(v.knobBg).toBe('#0E201E');
+    expect(v.trackBg).toBe('#0A2E2B');
+    expect(v.knobBg).toBe('#F7F0E2');
   });
 
   it('de día: pomo a la izquierda, nubes visibles y estrellas ocultas', () => {
     const v = themeVisuals(false);
     expect(v.knob).toBe('translateX(0px)');
     expect(v.starOpacity).toBe(0);
-    expect(v.cloudOpacity).toBe(0.95);
-    expect(v.cloudOpacity2).toBe(0.75);
-    expect(v.trackBg).toBe('#CFE8E2');
-    expect(v.knobBg).toBe('#FFFFFF');
+    expect(v.cloudOpacity).toBe(0.75);
+    expect(v.cloudOpacity2).toBe(0.6);
+    expect(v.trackBg).toBe('#2E7F78');
+    expect(v.knobBg).toBe('#F7F0E2');
   });
 
   it('luna: núcleo entero, mordisco cerca y giro de 25 grados', () => {
