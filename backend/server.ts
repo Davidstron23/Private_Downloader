@@ -16,6 +16,7 @@ import {
   DOWNLOADS_DIR,
   DownloadProgress,
 } from './downloader';
+import { CancelledError } from './cancel';
 import {
   CONVERT_FORMATS,
   MissingAudioError,
@@ -215,7 +216,13 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
-    // Si el cliente se va, ffmpeg termina igualmente (cancelar queda fuera de alcance).
+    // Si el cliente se va o cancela antes de terminar la respuesta, se mata ffmpeg y se borra la salida.
+    const ac = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) ac.abort();
+    });
+    // El cliente pudo irse mientras se medía la duración, antes de escuchar 'close'
+    if (res.destroyed) ac.abort();
     const send = (event: object): void => {
       if (res.writableEnded || res.destroyed) return;
       res.write(JSON.stringify(event) + '\n');
@@ -233,12 +240,23 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
     const outPath = path.join(outDir, filename);
     let size: number;
     try {
-      await convertFile(file.path, outPath, format, (seconds) => {
-        const percent = progressPercent(seconds, duration);
-        if (percent !== null) sendPercent(percent);
-      });
+      await convertFile(
+        file.path,
+        outPath,
+        format,
+        (seconds) => {
+          const percent = progressPercent(seconds, duration);
+          if (percent !== null) sendPercent(percent);
+        },
+        ac.signal,
+      );
       ({ size } = await fs.promises.stat(outPath));
     } catch (err) {
+      if (err instanceof CancelledError) {
+        console.log('Conversion cancelled');
+        res.end();
+        return;
+      }
       console.error('Conversion failed:', err);
       send({
         type: 'error',
@@ -286,11 +304,17 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
 io.on('connection', (socket: Socket) => {
   console.log(`Client connected: ${socket.id}`);
 
-  let isCancelled = false;
+  let controller: AbortController | null = null;
 
   socket.on('download:start', async (data: DownloadStartData) => {
     const { urls, format = 'mp3' } = data;
-    isCancelled = false;
+    controller?.abort();
+    const ac = new AbortController();
+    controller = ac;
+    // Si ya empezó otra cola, esta se calla: su aviso marcaría como canceladas las descargas nuevas
+    const emitCancelled = (completedBefore: number): void => {
+      if (controller === ac) socket.emit('queue:cancelled', { completedBefore });
+    };
 
     if (!urls || !Array.isArray(urls) || urls.length === 0) {
       socket.emit('download:error', { error: 'No se han indicado enlaces' });
@@ -316,8 +340,8 @@ io.on('connection', (socket: Socket) => {
     });
 
     for (let i = 0; i < validUrls.length; i++) {
-      if (isCancelled) {
-        socket.emit('queue:cancelled', { completedBefore: i });
+      if (ac.signal.aborted) {
+        emitCancelled(i);
         break;
       }
 
@@ -344,9 +368,19 @@ io.on('connection', (socket: Socket) => {
           // Metadata failed, continue anyway
         }
 
-        const result = await downloadAudio(url, format, (progress: DownloadProgress) => {
-          socket.emit('download:progress', { url, ...progress });
-        });
+        if (ac.signal.aborted) {
+          emitCancelled(i);
+          break;
+        }
+
+        const result = await downloadAudio(
+          url,
+          format,
+          (progress: DownloadProgress) => {
+            socket.emit('download:progress', { url, ...progress });
+          },
+          ac.signal,
+        );
 
         socket.emit('download:complete', {
           url,
@@ -355,6 +389,10 @@ io.on('connection', (socket: Socket) => {
           title: result.title,
         });
       } catch (err) {
+        if (err instanceof CancelledError) {
+          emitCancelled(i);
+          break;
+        }
         const message = err instanceof Error ? err.message : 'Error desconocido';
         socket.emit('download:error', {
           url,
@@ -363,18 +401,18 @@ io.on('connection', (socket: Socket) => {
       }
     }
 
-    if (!isCancelled) {
+    if (!ac.signal.aborted) {
       socket.emit('queue:done', { total: validUrls.length });
     }
   });
 
   socket.on('download:cancel', () => {
-    isCancelled = true;
+    controller?.abort();
     console.log(`Download cancelled by ${socket.id}`);
   });
 
   socket.on('disconnect', () => {
-    isCancelled = true;
+    controller?.abort();
     console.log(`Client disconnected: ${socket.id}`);
   });
 });

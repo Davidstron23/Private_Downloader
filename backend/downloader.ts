@@ -2,6 +2,7 @@ import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { cleanTitle, stripYoutubeId, uniqueFilename } from './filename';
+import { CancelledError, killTree, partialFiles } from './cancel';
 
 // ---- Types ----
 
@@ -294,7 +295,16 @@ export function buildDownloadArgs(url: string, format: string): string[] {
     '%(title)s [%(id)s].%(ext)s',
   );
 
-  const common: string[] = ['--newline', '--no-playlist', '-o', outputTemplate, url.trim()];
+  // UTF-8 forzado: en Windows la consola no lo es y las rutas con tildes llegarían rotas
+  const common: string[] = [
+    '--newline',
+    '--encoding',
+    'utf-8',
+    '--no-playlist',
+    '-o',
+    outputTemplate,
+    url.trim(),
+  ];
 
   if (formatConfig.kind === 'video') {
     return [
@@ -324,14 +334,18 @@ export async function downloadAudio(
   url: string,
   format: string = 'mp3',
   onProgress: (progress: DownloadProgress) => void = () => {},
+  signal?: AbortSignal,
 ): Promise<DownloadResult> {
   const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
   if (!formatConfig) {
     throw new Error(`Formato no admitido: ${format}`);
   }
 
+  if (signal?.aborted) throw new CancelledError();
+
   const resolved = await resolveYtdlpCommand();
   if (!resolved) throw new Error(YTDLP_MISSING_MESSAGE);
+  if (signal?.aborted) throw new CancelledError();
   const { command, baseArgs } = resolved;
 
   return new Promise((resolve, reject) => {
@@ -340,6 +354,14 @@ export async function downloadAudio(
     const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
     let lastFilename = '';
     let stderr = '';
+    // Rutas que yt-dlp está escribiendo, para borrarlas si se cancela
+    const written: string[] = [];
+    let aborted = false;
+    const onAbort = (): void => {
+      aborted = true;
+      killTree(ytdlp);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
 
     ytdlp.stdout.on('data', (data: Buffer) => {
       const lines: string[] = data.toString().split('\n');
@@ -366,11 +388,13 @@ export async function downloadAudio(
         const mergeMatch = line.match(/\[Merger\] Merging formats into "(.+)"/);
         if (mergeMatch) {
           lastFilename = mergeMatch[1].trim();
+          written.push(lastFilename);
         }
 
         const destMatch = line.match(/Destination:\s+(.+)/);
         if (destMatch) {
           lastFilename = destMatch[1].trim();
+          written.push(lastFilename);
         }
 
         const alreadyMatch = line.match(/\[download\]\s+(.+)\s+has already been downloaded/);
@@ -385,6 +409,26 @@ export async function downloadAudio(
     });
 
     ytdlp.on('close', (code: number | null) => {
+      signal?.removeEventListener('abort', onAbort);
+      // Con el proceso ya cerrado (Windows bloquea los ficheros abiertos) se borran los restos
+      if (aborted) {
+        const listDir = (dir: string): string[] => {
+          try {
+            return fs.readdirSync(dir);
+          } catch {
+            return [];
+          }
+        };
+        for (const p of partialFiles(written, listDir)) {
+          try {
+            fs.rmSync(p, { force: true });
+          } catch {
+            // best effort
+          }
+        }
+        reject(new CancelledError());
+        return;
+      }
       if (code !== 0) {
         onProgress({ phase: 'error', percent: 0, error: stderr });
         reject(new Error(`Error al descargar: ${stderr}`));

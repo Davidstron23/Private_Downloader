@@ -1,6 +1,8 @@
 import { spawn } from 'child_process';
 import path from 'path';
+import fs from 'fs';
 import { uniqueFilename } from './filename';
+import { CancelledError } from './cancel';
 
 const CODEC_OPTIONS: Record<string, string[]> = {
   mp3: ['-c:a', 'libmp3lame', '-q:a', '0'],
@@ -177,9 +179,17 @@ export function convertFile(
   output: string,
   format: string,
   onProgress?: (seconds: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new CancelledError());
     const proc = spawn('ffmpeg', buildConvertArgs(input, output, format), { windowsHide: true });
+    let aborted = false;
+    const onAbort = (): void => {
+      aborted = true;
+      proc.kill();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     let stderr = '';
     let pending = '';
     proc.stdout.on('data', (chunk: Buffer) => {
@@ -199,6 +209,15 @@ export function convertFile(
       reject(new Error('No se pudo convertir el fichero'));
     });
     proc.on('close', (code) => {
+      signal?.removeEventListener('abort', onAbort);
+      if (aborted) {
+        try {
+          fs.rmSync(output, { force: true });
+        } catch {
+          // best effort
+        }
+        return reject(new CancelledError());
+      }
       if (code === 0) return resolve();
       console.error(`ffmpeg terminó con código ${code}:
 ${stderr}`);
