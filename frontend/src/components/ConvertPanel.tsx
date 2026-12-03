@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, DragEvent, ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, DragEvent, ChangeEvent } from 'react';
 import { DownloadSimple, FileArrowUp, FilmStrip, Waveform, X } from '@phosphor-icons/react';
 import {
   CONVERTIBLE_EXTENSIONS,
@@ -43,6 +43,9 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
   const [progress, setProgress] = useState<number>(0);
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
+  // Se pone a true al cancelar para que onabort no lo cuente como error
+  const cancelledRef = useRef<boolean>(false);
 
   const chooseFile = (chosen: File | undefined): void => {
     if (!chosen) return;
@@ -91,6 +94,8 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
     body.append('file', file);
 
     const xhr = new XMLHttpRequest();
+    xhrRef.current = xhr;
+    cancelledRef.current = false;
     xhr.open('POST', '/api/convert');
 
     // done y error se tratan una sola vez; consumed marca lo ya parseado de responseText.
@@ -162,9 +167,24 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
       finish('La conversión se interrumpió');
     };
     xhr.onerror = () => finish('No se pudo conectar con el servidor');
-    xhr.onabort = () => finish('No se pudo conectar con el servidor');
+    xhr.onabort = () => {
+      if (cancelledRef.current) {
+        // Cancelada por el usuario: vuelve a reposo sin error y conserva el fichero
+        finished = true;
+        setProgress(0);
+        setPercent(null);
+        setPhase('idle');
+        return;
+      }
+      finish('No se pudo conectar con el servidor');
+    };
 
     xhr.send(body);
+  };
+
+  const handleCancelConvert = (): void => {
+    cancelledRef.current = true;
+    xhrRef.current?.abort();
   };
 
   // Al pasar sobre un hijo del área no se considera que se haya salido de ella
@@ -363,7 +383,17 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
       </div>
 
       {!hasOutcome && (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          {isConverting && (
+            <button
+              type="button"
+              onClick={handleCancelConvert}
+              className="ghost ghost-danger min-h-[52px] justify-center px-6 text-sm"
+            >
+              <X size={16} weight="regular" aria-hidden="true" />
+              Cancelar
+            </button>
+          )}
           <ActionButton
             onClick={handleConvert}
             busy={isConverting}
