@@ -33,6 +33,7 @@ import {
   LIBRARY_EXTENSIONS,
   deleteLibraryFiles,
   isValidPathList,
+  formatBytes,
   listLibraryFiles,
   migrateRootFiles,
   resolveLibraryPath,
@@ -229,11 +230,14 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
 
     sendPercent(duration === null ? null : 0);
 
+    const outPath = path.join(outDir, filename);
+    let size: number;
     try {
-      await convertFile(file.path, path.join(outDir, filename), format, (seconds) => {
+      await convertFile(file.path, outPath, format, (seconds) => {
         const percent = progressPercent(seconds, duration);
         if (percent !== null) sendPercent(percent);
       });
+      ({ size } = await fs.promises.stat(outPath));
     } catch (err) {
       console.error('Conversion failed:', err);
       send({
@@ -248,7 +252,13 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
     }
 
     if (duration !== null && lastPercent !== 100) sendPercent(100);
-    send({ type: 'done', filename, path: `${subdir}/${filename}` });
+    send({
+      type: 'done',
+      filename,
+      path: `${subdir}/${filename}`,
+      size,
+      sizeFormatted: formatBytes(size),
+    });
     res.end();
   } finally {
     fs.rm(file.path, { force: true }, () => {});
