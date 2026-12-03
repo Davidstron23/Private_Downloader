@@ -19,10 +19,10 @@
   --accent: #1f6f68;
   --fill: #17574f;
   --on-accent: #ffffff;
-  /* Acción principal y progreso: ámbar en ambos temas (el texto ámbar no pasa contraste sobre crema) */
-  --action: #f5b33e;
-  --action-fill: #e8961a;
-  --on-action: #1c1404;
+  /* Acción principal: verde profundo sobre crema (texto crema); el progreso sigue en ámbar */
+  --action: #135a55;
+  --action-fill: #0b3f3b;
+  --on-action: #f7f0e2;
   --progress: #e8961a;
   --knob-ink: #f2a12a;
   --isle: #e1efea;
@@ -52,13 +52,13 @@
   --ink: #f3efe6;
   --muted: #a3b5b0;
   --faint: #6d827d;
-  /* Acento menta en oscuro; el ámbar queda solo para la marca, el progreso y el botón */
+  /* Acento menta en oscuro; el ámbar queda para la marca y el progreso; el botón es crema y su relleno de progreso ámbar */
   --accent: #5ccfc0;
   --fill: #8fdccf;
   --on-accent: #04201d;
-  --action: #ffc857;
-  --action-fill: #ffd98a;
-  --on-action: #1c1404;
+  --action: #f3efe6;
+  --action-fill: #ffc857;
+  --on-action: #04201d;
   --progress: #ffc857;
   --knob-ink: #ffc857;
   --isle: #143a36;
