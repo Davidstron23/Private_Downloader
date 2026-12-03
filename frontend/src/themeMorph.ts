@@ -23,11 +23,11 @@ const SPIN = 25;
 export function themeVisuals(dark: boolean): ThemeVisuals {
   return {
     knob: dark ? 'translateX(32px)' : 'translateX(0px)',
-    trackBg: dark ? '#E6E6EB' : '#D1CBF6',
-    knobBg: dark ? '#21222C' : '#FFFFFF',
+    trackBg: dark ? '#E9E2D3' : '#2E7F78',
+    knobBg: dark ? '#0E201E' : '#F7F0E2',
     starOpacity: dark ? 1 : 0,
-    cloudOpacity: dark ? 0 : 0.95,
-    cloudOpacity2: dark ? 0 : 0.75,
+    cloudOpacity: dark ? 0 : 0.75,
+    cloudOpacity2: dark ? 0 : 0.6,
     spin: dark ? `rotate(${SPIN}deg)` : `rotate(${SPIN - 90}deg)`,
     core: dark ? 'scale(1)' : 'scale(0.52)',
     bite: dark ? `translate(${BITE}px, ${-BITE}px)` : `translate(${BITE_FAR}px, ${-BITE_FAR}px)`,
