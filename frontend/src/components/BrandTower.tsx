@@ -1,7 +1,8 @@
 import { useId } from 'react';
 
 interface BrandTowerProps {
-  // Con descargas en curso las barras ámbar laten como un ecualizador
+  // Las barras ámbar siempre están vivas: pulso lento en reposo y ecualizador rápido
+  // mientras se descarga o convierte
   active: boolean;
 }
 
