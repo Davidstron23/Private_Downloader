@@ -38,3 +38,8 @@ desktop.ini
 # Temporary files
 *.tmp
 .cache/
+
+# Design lab leftovers (local only)
+frontend/PRODUCT.md
+frontend/preview.html
+frontend/src/preview.tsx
