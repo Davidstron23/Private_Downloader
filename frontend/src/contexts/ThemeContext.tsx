@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 export type Theme = 'light' | 'dark';
 
@@ -10,6 +11,11 @@ export interface ThemeContextType {
 // Al cambiar de tema, <html> lleva esta clase un momento para que todo funda los colores
 const FADE_CLASS = 'theme-fade';
 const FADE_MS = 700;
+
+// startViewTransition no está en todos los tipos de lib.dom
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => unknown;
+};
 
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
@@ -46,11 +52,29 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   useEffect(() => () => clearTimeout(fadeTimer.current), []);
 
   const toggleTheme = () => {
+    const flip = (prev: Theme): Theme => (prev === 'dark' ? 'light' : 'dark');
+    const doc = document as ViewTransitionDocument;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Con View Transitions el navegador funde la foto vieja con la nueva; flushSync deja
+    // el DOM (y la clase `dark`) ya actualizado cuando toma la foto nueva
+    if (doc.startViewTransition && !reduced) {
+      doc.startViewTransition(() => {
+        flushSync(() => setTheme(flip));
+      });
+      return;
+    }
+    // Sin animación si pide menos movimiento
+    if (reduced) {
+      setTheme(flip);
+      return;
+    }
+    // Sin la API: fundido de colores con la clase en <html>
     const root = document.documentElement;
     root.classList.add(FADE_CLASS);
     clearTimeout(fadeTimer.current);
     fadeTimer.current = setTimeout(() => root.classList.remove(FADE_CLASS), FADE_MS);
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setTheme(flip);
   };
 
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
