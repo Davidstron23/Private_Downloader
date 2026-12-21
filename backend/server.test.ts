@@ -15,7 +15,7 @@ vi.mock('./downloader', async (importOriginal) => ({
 
 vi.mock('./converter', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./converter')>()),
-  probeDuration: vi.fn(async () => null),
+  probeMedia: vi.fn(async () => ({ duration: null, format: null, streams: [] })),
   convertFile: vi.fn(),
 }));
 
@@ -145,7 +145,7 @@ describe('startServer', () => {
 
   it('al cerrar, espera a que se cancele la conversión en curso', async () => {
     const { job, run } = slowJob();
-    vi.mocked(convertFile).mockImplementation((_in, _out, _format, _onProgress, signal) =>
+    vi.mocked(convertFile).mockImplementation((_in, _out, _format, _info, _onProgress, signal) =>
       run(signal),
     );
     const started = await startServer({ port: 0 });
