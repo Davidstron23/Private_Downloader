@@ -6,7 +6,7 @@ import {
   buildConvertArgs,
   conversionOutputName,
   formatKind,
-  inputKind,
+  CONVERT_FORMATS,
   isSameFormat,
   canConvert,
   outputSubdir,
@@ -115,23 +115,6 @@ describe('buildConvertArgs (vídeo)', () => {
   });
 });
 
-describe('inputKind', () => {
-  it('distingue audio y vídeo sin importar mayúsculas', () => {
-    for (const name of ['a.mp3', 'a.WAV', 'a.flac', 'a.m4a', 'a.ogg', 'a.opus', 'a.aac', 'a.Wma']) {
-      expect(inputKind(name), name).toBe('audio');
-    }
-    for (const name of ['a.mp4', 'a.WEBM', 'a.mkv', 'a.mov', 'a.avi', 'a.m4v', 'a.wmv', 'a.Flv']) {
-      expect(inputKind(name), name).toBe('video');
-    }
-  });
-
-  it('devuelve null para lo demás', () => {
-    for (const name of ['a.txt', 'a.exe', 'mp3', 'mp4']) {
-      expect(inputKind(name), name).toBeNull();
-    }
-  });
-});
-
 describe('formatKind', () => {
   it('clasifica los formatos de salida', () => {
     expect(formatKind('mp3')).toBe('audio');
@@ -140,6 +123,16 @@ describe('formatKind', () => {
     expect(formatKind('webm')).toBe('video');
     expect(formatKind('mkv')).toBe('video');
     expect(formatKind('xyz')).toBeUndefined();
+  });
+});
+
+describe('CONVERT_FORMATS', () => {
+  it('todos los formatos de la lista compartida saben construir sus argumentos', () => {
+    for (const format of CONVERT_FORMATS) {
+      const args = buildConvertArgs('in.mkv', 'out', format);
+      expect(args, format).toContain(format === 'mkv' ? 'copy' : '-c:a');
+      expect(formatKind(format), format).toBeDefined();
+    }
   });
 });
 

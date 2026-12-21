@@ -96,6 +96,19 @@ describe('buildDownloadArgs', () => {
     expect(args).not.toContain('--merge-output-format');
   });
 
+  it('pide ogg a yt-dlp con su nombre de códec, vorbis', () => {
+    const args = buildDownloadArgs(url, 'ogg');
+    expect(args[args.indexOf('--audio-format') + 1]).toBe('vorbis');
+  });
+
+  it('rechaza los formatos que no existen, también los nombres de Object', () => {
+    for (const format of ['xyz', 'constructor', 'toString']) {
+      expect(() => buildDownloadArgs(url, format), format).toThrow(
+        `Formato no admitido: ${format}`,
+      );
+    }
+  });
+
   it('le pasa a yt-dlp el motor de JavaScript de la app', () => {
     for (const format of ['mp3', 'mp4']) {
       const args = buildDownloadArgs('https://youtu.be/dQw4w9WgXcQ', format);

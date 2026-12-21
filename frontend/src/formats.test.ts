@@ -57,16 +57,18 @@ describe('defaultFormat', () => {
 
 describe('fileKind', () => {
   it('detecta audio y vídeo por la extensión sin importar mayúsculas', () => {
-    expect(fileKind('a.MP3')).toBe('audio');
-    expect(fileKind('a.wma')).toBe('audio');
-    expect(fileKind('a.mp4')).toBe('video');
-    expect(fileKind('a.MKV')).toBe('video');
-    expect(fileKind('a.flv')).toBe('video');
+    for (const name of ['a.mp3', 'a.WAV', 'a.flac', 'a.m4a', 'a.ogg', 'a.opus', 'a.aac', 'a.Wma']) {
+      expect(fileKind(name), name).toBe('audio');
+    }
+    for (const name of ['a.mp4', 'a.WEBM', 'a.mkv', 'a.mov', 'a.avi', 'a.m4v', 'a.wmv', 'a.Flv']) {
+      expect(fileKind(name), name).toBe('video');
+    }
   });
 
   it('devuelve null si no es audio ni vídeo o no tiene extensión', () => {
-    expect(fileKind('a.txt')).toBeNull();
-    expect(fileKind('mp3')).toBeNull();
+    for (const name of ['a.txt', 'a.exe', 'mp3', 'mp4']) {
+      expect(fileKind(name), name).toBeNull();
+    }
   });
 });
 

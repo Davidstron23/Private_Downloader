@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { uniqueFilename } from './filename';
+import { FORMATS } from '../shared/formats';
 
 export interface FileInfo {
   filename: string;
@@ -13,17 +14,7 @@ export interface FileInfo {
   source: 'download' | 'conversion';
 }
 
-export const LIBRARY_EXTENSIONS = [
-  '.mp3',
-  '.ogg',
-  '.opus',
-  '.m4a',
-  '.wav',
-  '.flac',
-  '.mp4',
-  '.webm',
-  '.mkv',
-];
+export const LIBRARY_EXTENSIONS = FORMATS.map((f) => `.${f.value}`);
 
 export function formatBytes(bytes: number): string {
   if (!(bytes > 0)) return '0 B';
@@ -125,7 +116,7 @@ export function deleteLibraryFiles(dir: string, relPaths: string[]): BulkDeleteR
   return result;
 }
 
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv'];
+const VIDEO_EXTENSIONS = FORMATS.filter((f) => f.kind === 'video').map((f) => `.${f.value}`);
 
 // Mueve a Audio/ o Video/ los ficheros de versiones antiguas que están sueltos en `dir`.
 export function migrateRootFiles(dir: string): number {
