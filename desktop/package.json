@@ -41,6 +41,10 @@
       {
         "from": "tools",
         "to": "desktop/tools"
+      },
+      {
+        "from": "THIRD-PARTY.txt",
+        "to": "desktop/tools/THIRD-PARTY.txt"
       }
     ],
     "electronLanguages": [
