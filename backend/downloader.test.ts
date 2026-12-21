@@ -100,6 +100,13 @@ describe('buildDownloadArgs', () => {
     expect(args[args.indexOf('--audio-format') + 1]).toBe('mp3');
     expect(args).not.toContain('--merge-output-format');
   });
+
+  it('le pasa a yt-dlp el motor de JavaScript de la app', () => {
+    for (const format of ['mp3', 'mp4']) {
+      const args = buildDownloadArgs('https://youtu.be/dQw4w9WgXcQ', format);
+      expect(args[args.indexOf('--js-runtimes') + 1], format).toBe(`node:${process.execPath}`);
+    }
+  });
 });
 
 describe('ytdlpCommand', () => {
@@ -149,6 +156,17 @@ describe('createYtdlpResolver', () => {
     command = 'b';
     expect(await resolve()).toBe('b');
     expect(calls).toBe(2);
+  });
+
+  it('si cambia la ruta de yt-dlp, usa la nueva sin reiniciar', async () => {
+    let command = 'a';
+    const resolve = createYtdlpResolver(
+      async () => true,
+      () => command,
+    );
+    expect(await resolve()).toBe('a');
+    command = 'b';
+    expect(await resolve()).toBe('b');
   });
 
   it('guarda el acierto: no vuelve a probar', async () => {

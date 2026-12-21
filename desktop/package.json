@@ -7,14 +7,16 @@
   "scripts": {
     "build": "esbuild main.ts --bundle --platform=node --external:electron --outfile=dist/main.js",
     "start": "electron .",
-    "dist": "electron-builder --win nsis --publish never"
+    "test": "vitest run",
+    "dist": "node fetch-tools.ts && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "author": "David Ariza",
   "build": {
@@ -23,6 +25,7 @@
     "directories": {
       "output": "dist/release"
     },
+    "afterPack": "./after-pack.mjs",
     "files": [
       "dist/main.js"
     ],
@@ -34,6 +37,14 @@
       {
         "from": "../docs/brand/icon.ico",
         "to": "docs/brand/icon.ico"
+      },
+      {
+        "from": "tools",
+        "to": "desktop/tools"
+      },
+      {
+        "from": "THIRD-PARTY.txt",
+        "to": "desktop/tools/THIRD-PARTY.txt"
       }
     ],
     "electronLanguages": [

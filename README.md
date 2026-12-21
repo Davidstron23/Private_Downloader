@@ -25,9 +25,11 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 
 ### Requirements
 
+The [desktop app](#desktop-app-windows) needs nothing installed. To run the project from its code you need:
+
 - [Node.js](https://nodejs.org/) 24 or later
 - [pnpm](https://pnpm.io/) 12 (the exact version is pinned in `package.json`)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp), the standalone executable, either on your `PATH` or pointed to by the `YTDLP_PATH` environment variable
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp), the standalone executable, in a recent version, either on your `PATH` or pointed to by the `YTDLP_PATH` environment variable
 - [ffmpeg](https://ffmpeg.org/) on your `PATH`
 
 The app checks yt-dlp and ffmpeg when it starts and shows a warning if either is missing.
@@ -90,7 +92,14 @@ For personal use. Only download content you have the right to download, and resp
 pnpm dist
 ```
 
-This builds a portable `.exe` in `desktop/dist/release/`. It needs no installation and can be copied anywhere, but yt-dlp and ffmpeg must still be installed on the computer. It takes a few seconds to open, because it unpacks itself each time. Files are saved in the `Private Downloader` folder inside your Music folder, instead of `downloads/`.
+This builds a portable `.exe` in `desktop/dist/release/`. Copy it anywhere and open it: there is nothing to install, because yt-dlp and ffmpeg are inside. It has to be built on Windows.
+
+- Files are saved in the `Private Downloader` folder inside your Music folder, instead of `downloads/`.
+- The first time you open each version it takes a few seconds, because it unpacks about 550 MB in `%LOCALAPPDATA%\Private Downloader`. After that it opens in about two seconds. If you stop using the app, you can delete that folder.
+- yt-dlp keeps itself up to date: the app checks for a new version on GitHub at most once a day.
+- Windows may warn about an unknown publisher, because the file is not signed.
+
+The licenses of the bundled programs are listed in [THIRD-PARTY.txt](desktop/THIRD-PARTY.txt).
 
 ## Español
 
@@ -115,9 +124,11 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 
 ### Requisitos
 
+La [app de escritorio](#app-de-escritorio-windows) no necesita nada instalado. Para ejecutar el proyecto desde el código hace falta:
+
 - [Node.js](https://nodejs.org/) 24 o superior
 - [pnpm](https://pnpm.io/) 12 (la versión exacta está fijada en `package.json`)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp), el ejecutable independiente, en el `PATH` o indicado en la variable de entorno `YTDLP_PATH`
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp), el ejecutable independiente, en una versión reciente, en el `PATH` o indicado en la variable de entorno `YTDLP_PATH`
 - [ffmpeg](https://ffmpeg.org/) en el `PATH`
 
 La app comprueba yt-dlp y ffmpeg al arrancar y avisa si falta alguno.
@@ -178,4 +189,11 @@ Para uso personal. Descarga solo contenido que tengas derecho a descargar y resp
 pnpm dist
 ```
 
-Genera un `.exe` portable en `desktop/dist/release/`. No necesita instalación y puedes copiarlo a donde quieras, pero yt-dlp y ffmpeg tienen que seguir instalados en el ordenador. Tarda unos segundos en abrirse, porque se descomprime cada vez. Los ficheros se guardan en la carpeta `Private Downloader` dentro de tu carpeta de Música, en lugar de en `downloads/`.
+Genera un `.exe` portable en `desktop/dist/release/`. Cópialo a donde quieras y ábrelo: no hay nada que instalar, porque yt-dlp y ffmpeg van dentro. Hay que generarlo en Windows.
+
+- Los ficheros se guardan en la carpeta `Private Downloader` dentro de tu carpeta de Música, en lugar de en `downloads/`.
+- La primera vez que abres cada versión tarda unos segundos, porque descomprime unos 550 MB en `%LOCALAPPDATA%\Private Downloader`. Después se abre en unos dos segundos. Si dejas de usar la app, puedes borrar esa carpeta.
+- yt-dlp se mantiene al día solo: la app busca una versión nueva en GitHub como mucho una vez al día.
+- Windows puede avisar de que el editor es desconocido, porque el fichero no está firmado.
+
+Las licencias de los programas incluidos están en [THIRD-PARTY.txt](desktop/THIRD-PARTY.txt).
