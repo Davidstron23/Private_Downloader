@@ -1,3 +1,5 @@
+import { isValidYouTubeUrl } from '../../../shared/youtube';
+
 const YOUTUBE_URL_REGEX =
   /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|music\.youtube\.com\/watch\?v=)[\w-]+(?:&[\w-]+=[\w-]+)*/g;
 
@@ -43,17 +45,6 @@ export function parseFileForUrls(file: File): Promise<string[]> {
     reader.onerror = () => reject(new Error('No se pudo leer el fichero'));
     reader.readAsArrayBuffer(file);
   });
-}
-
-export function isValidYouTubeUrl(url: string): boolean {
-  if (!url || typeof url !== 'string') return false;
-  const patterns: RegExp[] = [
-    /^(https?:\/\/)?(www\.)?youtube\.com\/watch\?v=[\w-]+(&[\w-]+=[\w-]+)*/,
-    /^(https?:\/\/)?(www\.)?youtu\.be\/[\w-]+(\?[\w-]+=[\w-]+(&[\w-]+=[\w-]+)*)*/,
-    /^(https?:\/\/)?(www\.)?youtube\.com\/shorts\/[\w-]+/,
-    /^(https?:\/\/)?music\.youtube\.com\/watch\?v=[\w-]+(&[\w-]+=[\w-]+)*/,
-  ];
-  return patterns.some((pattern) => pattern.test(url.trim()));
 }
 
 // Clasifica el texto línea a línea: válidos (sin duplicados) y lo que no se reconoce.
