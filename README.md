@@ -58,6 +58,8 @@ Audio files are saved in `downloads/Audio/` and videos in `downloads/Video/`, at
 | `pnpm test`      | Run the tests                                 |
 | `pnpm lint`      | Check the code with ESLint                    |
 | `pnpm typecheck` | Check the types                               |
+| `pnpm desktop`   | Build and open the desktop app                |
+| `pnpm dist`      | Build the portable Windows app                |
 | `pnpm format`    | Format the code with Prettier                 |
 | `pnpm build`     | Build the frontend for production             |
 
@@ -81,6 +83,14 @@ Every pull request runs formatting, lint, type and test checks, the build and a 
 For personal use. Only download content you have the right to download, and respect YouTube's terms of service and the copyright of the authors.
 
 ---
+
+### Desktop app (Windows)
+
+```bash
+pnpm dist
+```
+
+This builds a portable `.exe` in `desktop/dist/release/`. It needs no installation and can be copied anywhere, but yt-dlp and ffmpeg must still be installed on the computer. It takes a few seconds to open, because it unpacks itself each time. Files are saved in the `Private Downloader` folder inside your Music folder, instead of `downloads/`.
 
 ## Español
 
@@ -138,6 +148,8 @@ El audio se guarda en `downloads/Audio/` y los vídeos en `downloads/Video/`, en
 | `pnpm test`      | Ejecuta los tests                                   |
 | `pnpm lint`      | Revisa el código con ESLint                         |
 | `pnpm typecheck` | Comprueba los tipos                                 |
+| `pnpm desktop`   | Compila y abre la app de escritorio                 |
+| `pnpm dist`      | Genera la app portable para Windows                 |
 | `pnpm format`    | Formatea el código con Prettier                     |
 | `pnpm build`     | Genera el frontend para producción                  |
 
@@ -159,3 +171,11 @@ Cada pull request comprueba el formato, el lint, los tipos, los tests y el build
 ### Aviso
 
 Para uso personal. Descarga solo contenido que tengas derecho a descargar y respeta las condiciones de uso de YouTube y los derechos de autor.
+
+### App de escritorio (Windows)
+
+```bash
+pnpm dist
+```
+
+Genera un `.exe` portable en `desktop/dist/release/`. No necesita instalación y puedes copiarlo a donde quieras, pero yt-dlp y ffmpeg tienen que seguir instalados en el ordenador. Tarda unos segundos en abrirse, porque se descomprime cada vez. Los ficheros se guardan en la carpeta `Private Downloader` dentro de tu carpeta de Música, en lugar de en `downloads/`.

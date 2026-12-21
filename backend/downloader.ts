@@ -48,7 +48,8 @@ export interface DependencyStatus {
 
 // ---- Config ----
 
-export const DOWNLOADS_DIR: string = path.join(__dirname, '..', 'downloads');
+export const DOWNLOADS_DIR: string =
+  process.env.DOWNLOADS_DIR || path.join(__dirname, '..', 'downloads');
 
 export const SUPPORTED_FORMATS: Record<string, FormatConfig> = {
   mp3: {
@@ -205,9 +206,10 @@ export function isValidYouTubeUrl(url: string): boolean {
 
 // ---- Video info ----
 
-export async function getVideoInfo(url: string): Promise<VideoInfo> {
+export async function getVideoInfo(url: string, signal?: AbortSignal): Promise<VideoInfo> {
   const command = await resolveYtdlpCommand();
   if (!command) throw new Error(YTDLP_MISSING_MESSAGE);
+  if (signal?.aborted) throw new CancelledError();
   return new Promise((resolve, reject) => {
     const args: string[] = [
       '--dump-json',
@@ -223,9 +225,12 @@ export async function getVideoInfo(url: string): Promise<VideoInfo> {
     let stderr = '';
 
     const timeout = setTimeout(() => {
-      process.kill();
+      killTree(process);
       reject(new Error('Se agotó el tiempo al obtener la información del vídeo (15 s)'));
     }, 15000);
+
+    const onAbort = (): void => killTree(process);
+    signal?.addEventListener('abort', onAbort, { once: true });
 
     process.stdout.on('data', (data: Buffer) => {
       stdout += data.toString();
@@ -236,6 +241,7 @@ export async function getVideoInfo(url: string): Promise<VideoInfo> {
 
     process.on('close', (code: number | null) => {
       clearTimeout(timeout);
+      signal?.removeEventListener('abort', onAbort);
       if (code !== 0) {
         reject(new Error(`No se pudo obtener la información del vídeo: ${stderr}`));
         return;

@@ -89,7 +89,7 @@ export function useSocket(): UseSocketReturn {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    const socket: Socket = io('http://localhost:3007', {
+    const socket: Socket = io({
       transports: ['websocket', 'polling'],
     });
 
