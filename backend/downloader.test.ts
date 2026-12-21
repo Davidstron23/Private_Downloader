@@ -2,13 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import {
-  buildDownloadArgs,
-  isValidYouTubeUrl,
-  DOWNLOADS_DIR,
-  ytdlpCommand,
-  createYtdlpResolver,
-} from './downloader';
+import { buildDownloadArgs, DOWNLOADS_DIR, ytdlpCommand, createYtdlpResolver } from './downloader';
+import { isValidYouTubeUrl } from '../shared/youtube';
 
 describe('isValidYouTubeUrl', () => {
   it('acepta enlaces watch, youtu.be, shorts y music', () => {

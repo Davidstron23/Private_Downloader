@@ -10,13 +10,13 @@ import { AddressInfo } from 'net';
 import {
   downloadAudio,
   getVideoInfo,
-  isValidYouTubeUrl,
   checkDependencies,
   SUPPORTED_FORMATS,
   DOWNLOADS_DIR,
   DownloadProgress,
 } from './downloader';
 import { CancelledError } from './cancel';
+import { isValidYouTubeUrl } from '../shared/youtube';
 import {
   CONVERT_FORMATS,
   MissingAudioError,
