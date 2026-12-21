@@ -7,7 +7,7 @@
   "scripts": {
     "build": "esbuild main.ts --bundle --platform=node --external:electron --outfile=dist/main.js",
     "start": "electron .",
-    "dist": "electron-builder --win portable --publish never"
+    "dist": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -42,8 +42,9 @@
     "win": {
       "icon": "../docs/brand/icon.ico"
     },
-    "portable": {
-      "unpackDirName": true,
+    "nsis": {
+      "script": "portable.nsi",
+      "differentialPackage": false,
       "artifactName": "Private-Downloader-${version}-portable.${ext}"
     }
   }
