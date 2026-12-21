@@ -16,7 +16,7 @@ export default function Select({ id, value, onChange, children, className = '' }
       <select id={id} value={value} onChange={onChange} className="select-field text-sm">
         {children}
       </select>
-      <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-dusk">
+      <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-faint">
         <svg
           aria-hidden="true"
           width="16"

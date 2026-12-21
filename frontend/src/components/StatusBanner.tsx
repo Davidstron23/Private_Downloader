@@ -65,7 +65,7 @@ export default function StatusBanner({ isConnected, serverStatus }: StatusBanner
       {!state.ytdlp && (
         <span className="text-xs text-muted">
           → Descarga el ejecutable de yt-dlp y ponlo en el PATH, o indica su ruta en{' '}
-          <code className="mono rounded bg-well px-1.5 py-0.5 text-ink">YTDLP_PATH</code>
+          <code className="mono rounded-sm bg-well px-1.5 py-0.5 text-ink">YTDLP_PATH</code>
         </span>
       )}
       {!state.ffmpeg && (
