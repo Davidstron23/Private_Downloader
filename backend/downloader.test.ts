@@ -4,10 +4,8 @@ import {
   buildDownloadArgs,
   isValidYouTubeUrl,
   DOWNLOADS_DIR,
-  ytdlpCandidates,
-  findWorkingCommand,
+  ytdlpCommand,
   createYtdlpResolver,
-  type YtdlpCommand,
 } from './downloader';
 
 describe('isValidYouTubeUrl', () => {
@@ -102,97 +100,66 @@ describe('buildDownloadArgs', () => {
   });
 });
 
-describe('ytdlpCandidates', () => {
-  it('prueba primero el ejecutable yt-dlp', () => {
-    for (const platform of ['win32', 'linux', 'darwin'] as const) {
-      expect(ytdlpCandidates(platform)[0], platform).toEqual({ command: 'yt-dlp', baseArgs: [] });
-    }
+describe('ytdlpCommand', () => {
+  it('por defecto usa yt-dlp del PATH', () => {
+    expect(ytdlpCommand({})).toBe('yt-dlp');
   });
 
-  it('en Windows añade py al final', () => {
-    const list = ytdlpCandidates('win32');
-    expect(list.map((c) => c.command)).toEqual(['yt-dlp', 'python', 'python3', 'py']);
-    expect(list[list.length - 1]).toEqual({ command: 'py', baseArgs: ['-m', 'yt_dlp'] });
+  it('usa YTDLP_PATH si está definida', () => {
+    expect(ytdlpCommand({ YTDLP_PATH: 'C:\\tools\\yt-dlp.exe' })).toBe('C:\\tools\\yt-dlp.exe');
   });
 
-  it('en linux y darwin no incluye py', () => {
-    for (const platform of ['linux', 'darwin'] as const) {
-      expect(ytdlpCandidates(platform).map((c) => c.command)).toEqual([
-        'yt-dlp',
-        'python',
-        'python3',
-      ]);
-    }
-  });
-});
-
-describe('findWorkingCommand', () => {
-  const a: YtdlpCommand = { command: 'a', baseArgs: [] };
-  const b: YtdlpCommand = { command: 'b', baseArgs: ['-m', 'x'] };
-  const c: YtdlpCommand = { command: 'c', baseArgs: [] };
-
-  it('devuelve el primero si funciona', async () => {
-    expect(await findWorkingCommand([a, b], async () => true)).toBe(a);
-  });
-
-  it('salta los que fallan y devuelve el siguiente que funciona', async () => {
-    expect(await findWorkingCommand([a, b, c], async (x) => x === b)).toBe(b);
-  });
-
-  it('devuelve null si ninguno funciona', async () => {
-    expect(await findWorkingCommand([a, b], async () => false)).toBeNull();
-  });
-
-  it('deja de probar tras el primer acierto', async () => {
-    const probed: string[] = [];
-    await findWorkingCommand([a, b, c], async (x) => {
-      probed.push(x.command);
-      return x === b;
-    });
-    expect(probed).toEqual(['a', 'b']);
+  it('YTDLP_PATH vacía o con solo espacios vuelve a yt-dlp', () => {
+    expect(ytdlpCommand({ YTDLP_PATH: '' })).toBe('yt-dlp');
+    expect(ytdlpCommand({ YTDLP_PATH: '   ' })).toBe('yt-dlp');
   });
 });
 
 describe('createYtdlpResolver', () => {
-  const a: YtdlpCommand = { command: 'a', baseArgs: [] };
-  const b: YtdlpCommand = { command: 'b', baseArgs: [] };
-
-  it('las llamadas simultáneas comparten la misma búsqueda', async () => {
-    const probed: string[] = [];
+  it('las llamadas simultáneas comparten la misma prueba', async () => {
+    let calls = 0;
     const resolve = createYtdlpResolver(
-      async (x) => {
-        probed.push(x.command);
-        return x === b;
+      async () => {
+        calls++;
+        return true;
       },
-      [a, b],
+      () => 'a',
     );
     const [r1, r2] = await Promise.all([resolve(), resolve()]);
-    expect(r1).toBe(b);
-    expect(r2).toBe(b);
-    expect(probed).toEqual(['a', 'b']);
+    expect(r1).toBe('a');
+    expect(r2).toBe('a');
+    expect(calls).toBe(1);
   });
 
-  it('no guarda el fallo: la siguiente llamada vuelve a buscar', async () => {
+  it('no guarda el fallo: la siguiente llamada vuelve a probar con el comando actual', async () => {
     let installed = false;
+    let command = 'a';
     let calls = 0;
-    const resolve = createYtdlpResolver(async () => {
-      calls++;
-      return installed;
-    }, [a]);
+    const resolve = createYtdlpResolver(
+      async () => {
+        calls++;
+        return installed;
+      },
+      () => command,
+    );
     expect(await resolve()).toBeNull();
     installed = true;
-    expect(await resolve()).toBe(a);
+    command = 'b';
+    expect(await resolve()).toBe('b');
     expect(calls).toBe(2);
   });
 
   it('guarda el acierto: no vuelve a probar', async () => {
     let calls = 0;
-    const resolve = createYtdlpResolver(async () => {
-      calls++;
-      return true;
-    }, [a]);
+    const resolve = createYtdlpResolver(
+      async () => {
+        calls++;
+        return true;
+      },
+      () => 'a',
+    );
     await resolve();
-    expect(await resolve()).toBe(a);
+    expect(await resolve()).toBe('a');
     expect(calls).toBe(1);
   });
 });

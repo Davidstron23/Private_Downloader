@@ -27,7 +27,7 @@ It runs locally: your computer does the downloading and keeps the files. Nothing
 
 - [Node.js](https://nodejs.org/) 24 or later
 - [pnpm](https://pnpm.io/) 12 (the exact version is pinned in `package.json`)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp), either as the standalone executable or as a Python module (`pip install yt-dlp`, needs [Python](https://www.python.org/)). The app finds whichever is available
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp), the standalone executable, either on your `PATH` or pointed to by the `YTDLP_PATH` environment variable
 - [ffmpeg](https://ffmpeg.org/) on your `PATH`
 
 The app checks yt-dlp and ffmpeg when it starts and shows a warning if either is missing.
@@ -107,7 +107,7 @@ Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pas
 
 - [Node.js](https://nodejs.org/) 24 o superior
 - [pnpm](https://pnpm.io/) 12 (la versión exacta está fijada en `package.json`)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp), como ejecutable independiente o como módulo de Python (`pip install yt-dlp`, requiere [Python](https://www.python.org/)). La app encuentra el que haya disponible
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp), el ejecutable independiente, en el `PATH` o indicado en la variable de entorno `YTDLP_PATH`
 - [ffmpeg](https://ffmpeg.org/) en el `PATH`
 
 La app comprueba yt-dlp y ffmpeg al arrancar y avisa si falta alguno.

@@ -129,39 +129,13 @@ function kindDir(kind: 'audio' | 'video'): string {
 
 // ---- yt-dlp command ----
 
-export interface YtdlpCommand {
-  command: string;
-  baseArgs: string[];
-}
-
-// yt-dlp puede estar como ejecutable suelto (winget, brew...) o como módulo de Python.
-// Se prueban en este orden; "py" es el lanzador de Python de Windows.
-export function ytdlpCandidates(platform: NodeJS.Platform): YtdlpCommand[] {
-  const candidates: YtdlpCommand[] = [
-    { command: 'yt-dlp', baseArgs: [] },
-    { command: 'python', baseArgs: ['-m', 'yt_dlp'] },
-    { command: 'python3', baseArgs: ['-m', 'yt_dlp'] },
-  ];
-  if (platform === 'win32') {
-    candidates.push({ command: 'py', baseArgs: ['-m', 'yt_dlp'] });
-  }
-  return candidates;
-}
-
-export const YTDLP_CANDIDATES: YtdlpCommand[] = ytdlpCandidates(process.platform);
-
-export async function findWorkingCommand(
-  candidates: YtdlpCommand[],
-  probe: (candidate: YtdlpCommand) => Promise<boolean>,
-): Promise<YtdlpCommand | null> {
-  for (const candidate of candidates) {
-    if (await probe(candidate)) return candidate;
-  }
-  return null;
+// Ejecutable suelto de yt-dlp: el del PATH o el que indique YTDLP_PATH (p. ej. el empaquetado con la app).
+export function ytdlpCommand(env: NodeJS.ProcessEnv = process.env): string {
+  return env.YTDLP_PATH?.trim() || 'yt-dlp';
 }
 
 // Lanza "<comando> --version": true si termina bien, false si falla o tarda demasiado.
-function probeCommand(candidate: YtdlpCommand): Promise<boolean> {
+function probeCommand(command: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
     const finish = (ok: boolean): void => {
@@ -176,10 +150,7 @@ function probeCommand(candidate: YtdlpCommand): Promise<boolean> {
       finish(false);
     }, 15000);
     try {
-      child = spawn(candidate.command, [...candidate.baseArgs, '--version'], {
-        stdio: 'pipe',
-        windowsHide: true,
-      });
+      child = spawn(command, ['--version'], { stdio: 'pipe', windowsHide: true });
       child.on('close', (code: number | null) => finish(code === 0));
       child.on('error', () => finish(false));
     } catch {
@@ -188,21 +159,22 @@ function probeCommand(candidate: YtdlpCommand): Promise<boolean> {
   });
 }
 
-// Solo se guarda el acierto: si no hay yt-dlp se vuelve a buscar en la siguiente llamada,
-// así instalarlo con la app abierta funciona sin reiniciar. Las llamadas simultáneas
-// comparten la misma búsqueda en curso.
+// Solo se guarda el acierto: si falla se vuelve a leer YTDLP_PATH y a probar en la siguiente llamada,
+// así instalarlo o cambiar la ruta con la app abierta funciona sin reiniciar. Las llamadas
+// simultáneas comparten la misma prueba en curso.
 export function createYtdlpResolver(
-  probe: (candidate: YtdlpCommand) => Promise<boolean>,
-  candidates: YtdlpCommand[] = YTDLP_CANDIDATES,
-): () => Promise<YtdlpCommand | null> {
-  let cached: YtdlpCommand | null = null;
-  let inFlight: Promise<YtdlpCommand | null> | null = null;
+  probe: (command: string) => Promise<boolean>,
+  getCommand: () => string = () => ytdlpCommand(),
+): () => Promise<string | null> {
+  let cached: string | null = null;
+  let inFlight: Promise<string | null> | null = null;
   return () => {
     if (cached) return Promise.resolve(cached);
-    inFlight ??= findWorkingCommand(candidates, probe)
-      .then((found) => {
-        if (found) cached = found;
-        return found;
+    const command = getCommand();
+    inFlight ??= probe(command)
+      .then((ok) => {
+        if (ok) cached = command;
+        return ok ? command : null;
       })
       .finally(() => {
         inFlight = null;
@@ -214,7 +186,7 @@ export function createYtdlpResolver(
 export const resolveYtdlpCommand = createYtdlpResolver(probeCommand);
 
 const YTDLP_MISSING_MESSAGE =
-  'yt-dlp no está instalado. Instálalo con "pip install yt-dlp" o descarga el ejecutable de yt-dlp.';
+  'yt-dlp no está instalado. Descarga el ejecutable de yt-dlp y ponlo en el PATH, o indica su ruta en la variable YTDLP_PATH.';
 
 // ---- Validation ----
 
@@ -234,12 +206,10 @@ export function isValidYouTubeUrl(url: string): boolean {
 // ---- Video info ----
 
 export async function getVideoInfo(url: string): Promise<VideoInfo> {
-  const resolved = await resolveYtdlpCommand();
-  if (!resolved) throw new Error(YTDLP_MISSING_MESSAGE);
-  const { command, baseArgs } = resolved;
+  const command = await resolveYtdlpCommand();
+  if (!command) throw new Error(YTDLP_MISSING_MESSAGE);
   return new Promise((resolve, reject) => {
     const args: string[] = [
-      ...baseArgs,
       '--dump-json',
       '--no-download',
       '--no-warnings',
@@ -343,13 +313,12 @@ export async function downloadAudio(
 
   if (signal?.aborted) throw new CancelledError();
 
-  const resolved = await resolveYtdlpCommand();
-  if (!resolved) throw new Error(YTDLP_MISSING_MESSAGE);
+  const command = await resolveYtdlpCommand();
+  if (!command) throw new Error(YTDLP_MISSING_MESSAGE);
   if (signal?.aborted) throw new CancelledError();
-  const { command, baseArgs } = resolved;
 
   return new Promise((resolve, reject) => {
-    const args: string[] = [...baseArgs, ...buildDownloadArgs(url, format)];
+    const args: string[] = buildDownloadArgs(url, format);
 
     const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
     let lastFilename = '';
