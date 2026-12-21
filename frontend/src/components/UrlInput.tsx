@@ -139,7 +139,7 @@ export default function UrlInput({
                 bg-transparent border-0 p-0
                 font-data text-[13px] leading-[26px] text-ink
                 placeholder:text-faint
-                focus:outline-none
+                focus:outline-hidden
               "
           />
         </div>

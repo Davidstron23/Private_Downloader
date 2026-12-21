@@ -1,6 +1,5 @@
 import { KeyboardEvent, useRef } from 'react';
 import { nextIndex } from '../listbox';
-import './library.css';
 
 export interface SegmentedOption<T extends string> {
   value: T;

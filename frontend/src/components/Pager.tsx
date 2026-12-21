@@ -1,6 +1,5 @@
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { pageWindow } from '../library';
-import './library.css';
 
 interface PagerProps {
   page: number;

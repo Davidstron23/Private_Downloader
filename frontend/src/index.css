@@ -1,6 +1,70 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+/* Van en la capa de componentes: fuera de una capa ganarían siempre a las utilidades de Tailwind */
+@import './components/convert.css' layer(components);
+@import './components/library.css' layer(components);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens que Tailwind convierte en utilidades (bg-card, text-ink…). Los valores, según el tema, abajo. */
+@theme inline {
+  --font-sans: 'Sora', system-ui, sans-serif;
+  --font-data: 'Fragment Mono', ui-monospace, monospace;
+
+  /* Interlineado fijo: el de Tailwind es proporcional y encogería los textos pequeños que lo heredan */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-xl--line-height: 1.75rem;
+
+  --color-accent: var(--accent);
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-well: var(--well);
+  --color-thumb: var(--thumb);
+  --color-edge: var(--edge);
+  --color-edge-2: var(--edge2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-fill: var(--fill);
+  --color-on-accent: var(--on-accent);
+  --color-action: var(--action);
+  --color-action-fill: var(--action-fill);
+  --color-on-action: var(--on-action);
+  --color-progress: var(--progress);
+  --color-isle: var(--isle);
+  --color-isle-ink: var(--isle-ink);
+  --color-soft: var(--soft);
+  --color-ring: var(--ring);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+  --color-warn: var(--warn);
+
+  --animate-slide-up: slideUp 0.3s ease-out;
+  --animate-indeterminate: indeterminate 1.2s ease-in-out infinite;
+
+  @keyframes slideUp {
+    0% {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes indeterminate {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(300%);
+    }
+  }
+}
 
 /* ==========================================================================
    TOKENS del rediseño (#74): un solo acento, fondo liso, sin degradados.
@@ -77,132 +141,120 @@
   color-scheme: dark;
 }
 
-/* Alias de los tokens de la fase anterior: lo que aún los use se ve con la paleta nueva.
-   Se borrarán en la limpieza final. */
-:root {
-  --night: var(--bg);
-  --smoke: var(--card);
-  --smoke-deep: var(--card);
-  --edge-soft: var(--edge);
-  --edge-strong: var(--edge2);
-  --cream: var(--ink);
-  --haze: var(--muted);
-  --dusk: var(--faint);
-  --tube: var(--accent);
-  --violet: var(--accent);
-  --ember: var(--danger);
-  --ember-bg: var(--danger-soft);
-  --on-tube: var(--on-accent);
-  --success: var(--ok);
-  --info: var(--accent);
-}
+/* En la capa base para que los componentes y las utilidades manden sobre estos estilos generales */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  font-family: 'Sora', system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink);
-  background-color: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  caret-color: var(--accent);
-}
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    background-color: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--accent);
+  }
 
-::selection {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
-  color: var(--ink);
-}
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--ink);
+  }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
 
-::-webkit-scrollbar {
-  width: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--well);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--edge2);
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--accent);
-}
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--well);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--edge2);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+  }
 
-/* SMOOTH SCROLL */
-html {
-  scroll-behavior: smooth;
-  scrollbar-gutter: stable;
-}
-
-/* Cambio de tema suave: la clase se pone en <html> ~700 ms y se quita después.
-   :where() deja la especificidad en 0, así que las transiciones propias de cada pieza mandan. */
-:where(html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after) {
-  transition:
-    background-color 650ms ease,
-    color 650ms ease,
-    border-color 650ms ease,
-    box-shadow 650ms ease;
-}
-
-/* Cambio de tema con View Transitions: fundido de toda la página (650 ms, como el fade de colores).
-   El interruptor y la torre salen de la foto y quedan vivos: si no, su animación se vería
-   duplicada (foto vieja quieta + página nueva moviéndose) mientras dura el fundido. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 650ms;
-  animation-timing-function: ease;
-}
-::view-transition-old(theme-toggle),
-::view-transition-old(brand-tower) {
-  display: none;
-}
-::view-transition-new(theme-toggle),
-::view-transition-new(brand-tower) {
-  animation: none;
-}
-
-/* Respeta a quien pide menos movimiento: se quita el movimiento y se dejan los fundidos */
-@media (prefers-reduced-motion: reduce) {
+  /* SMOOTH SCROLL */
   html {
-    scroll-behavior: auto;
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
   }
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
+
+  /* Cambio de tema suave: la clase se pone en <html> ~700 ms y se quita después.
+     :where() deja la especificidad en 0, así que las transiciones propias de cada pieza mandan. */
+  :where(html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after) {
+    transition:
+      background-color 650ms ease,
+      color 650ms ease,
+      border-color 650ms ease,
+      box-shadow 650ms ease;
   }
-  .pd-bar,
-  .pd-eq .pd-bar {
-    animation: none !important;
-    transition: none !important;
+
+  /* Cambio de tema con View Transitions: fundido de toda la página (650 ms, como el fade de colores).
+     El interruptor y la torre salen de la foto y quedan vivos: si no, su animación se vería
+     duplicada (foto vieja quieta + página nueva moviéndose) mientras dura el fundido. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 650ms;
+    animation-timing-function: ease;
   }
-  .sw-thumb,
-  .ts-knob,
-  .ts-star,
-  .ts-cloud,
-  .tm-svg,
-  .tm-core,
-  .tm-bite,
-  .tm-rays,
-  .dd-panel,
-  .dd-caret {
-    transition-property: opacity, background-color, color !important;
+  ::view-transition-old(theme-toggle),
+  ::view-transition-old(brand-tower) {
+    display: none;
   }
-  .dd-panel {
-    transform: none !important;
+  ::view-transition-new(theme-toggle),
+  ::view-transition-new(brand-tower) {
+    animation: none;
   }
-  .cta-fill {
-    transition-property: opacity, background-color !important;
-  }
-  dialog {
-    transform: none !important;
+
+  /* Respeta a quien pide menos movimiento: se quita el movimiento y se dejan los fundidos */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+    .pd-bar,
+    .pd-eq .pd-bar {
+      animation: none !important;
+      transition: none !important;
+    }
+    .sw-thumb,
+    .ts-knob,
+    .ts-star,
+    .ts-cloud,
+    .tm-svg,
+    .tm-core,
+    .tm-bite,
+    .tm-rays,
+    .dd-panel,
+    .dd-caret {
+      transition-property: opacity, background-color, color !important;
+    }
+    .dd-panel {
+      transform: none !important;
+    }
+    .cta-fill {
+      transition-property: opacity, background-color !important;
+    }
+    dialog {
+      transform: none !important;
+    }
   }
 }
 
@@ -1078,45 +1130,47 @@ html {
   }
 }
 
-/* DIÁLOGO DE CONFIRMACIÓN: entrada y salida suaves con <dialog> nativo */
-dialog {
-  opacity: 0;
-  transform: scale(0.96);
-  transition:
-    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    overlay 180ms allow-discrete,
-    display 180ms allow-discrete;
-}
-
-dialog[open] {
-  opacity: 1;
-  transform: scale(1);
-}
-
-dialog::backdrop {
-  background-color: rgb(0 0 0 / 0);
-  transition:
-    background-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    overlay 180ms allow-discrete,
-    display 180ms allow-discrete;
-}
-
-dialog[open]::backdrop {
-  background-color: rgb(0 0 0 / 0.6);
-}
-
-@starting-style {
-  dialog[open] {
+@layer components {
+  /* DIÁLOGO DE CONFIRMACIÓN: entrada y salida suaves con <dialog> nativo */
+  dialog {
     opacity: 0;
     transform: scale(0.96);
+    transition:
+      opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
   }
-  dialog[open]::backdrop {
-    background-color: rgb(0 0 0 / 0);
-  }
-}
 
-/* Sin scroll de fondo mientras hay un diálogo abierto */
-body:has(dialog[open]) {
-  overflow: hidden;
+  dialog[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  dialog::backdrop {
+    background-color: rgb(0 0 0 / 0);
+    transition:
+      background-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
+  }
+
+  dialog[open]::backdrop {
+    background-color: rgb(0 0 0 / 0.6);
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    dialog[open]::backdrop {
+      background-color: rgb(0 0 0 / 0);
+    }
+  }
+
+  /* Sin scroll de fondo mientras hay un diálogo abierto */
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
 }

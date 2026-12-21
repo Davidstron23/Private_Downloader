@@ -19,7 +19,6 @@ import {
 import { ConvertEvent, parseNdjson } from '../ndjson';
 import ActionButton from './ActionButton';
 import Listbox from './Listbox';
-import './convert.css';
 
 interface ConvertPanelProps {
   onConverted: () => void;
@@ -227,7 +226,7 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
         <span className="text-[12.5px] text-muted">{error}</span>
       </div>
       {file && (
-        <button type="button" className="ghost !text-ink" onClick={handleConvert}>
+        <button type="button" className="ghost text-ink!" onClick={handleConvert}>
           Reintentar
         </button>
       )}
