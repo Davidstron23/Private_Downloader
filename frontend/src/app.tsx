@@ -14,6 +14,7 @@ import ThemeToggle from './components/ThemeToggle';
 import BrandTower from './components/BrandTower';
 import SectionTabs from './components/SectionTabs';
 import { SECTIONS, Section, sectionFromHash } from './sections';
+import { version } from '../../desktop/package.json';
 
 export default function App() {
   const [urlText, setUrlText] = useState<string>('');
@@ -170,7 +171,7 @@ export default function App() {
 
             <footer className="mt-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-3">
               <p className="m-0 pt-2 text-xs text-faint">
-                Private Downloader v1.0 · Solo para uso personal
+                Private Downloader v{version} · Solo para uso personal
               </p>
               <StatusBanner isConnected={isConnected} serverStatus={serverStatus} />
             </footer>
