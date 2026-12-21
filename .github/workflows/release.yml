@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # Builds and opens the .exe, without publishing it, when a PR touches the packaging.
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write # creates the GitHub Release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(node -p "require('./desktop/package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but desktop/package.json says $version"
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm dist
+
+      - name: Open the app and check that it finds its own tools
+        timeout-minutes: 3
+        run: |
+          desktop/dist/release/*.exe &
+          until curl -sf http://127.0.0.1:3007/api/health -o health.json; do sleep 1; done
+          node -p "JSON.stringify(require('./health.json').dependencies)"
+          node -e "const d = require('./health.json').dependencies; process.exit(d.ytdlp && d.ffmpeg ? 0 : 1)"
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" desktop/dist/release/*.exe --verify-tag --generate-notes
