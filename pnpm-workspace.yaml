@@ -3,6 +3,8 @@ packages:
   - frontend
   - desktop
 allowBuilds:
+  # Dependencia de electron-builder que solo sirve para otro tipo de instalador.
+  electron-winstaller: false
   esbuild: true
 # engine.io-client (via socket.io-client) still pins ws ~8.21, which has a DoS advisory
 # (GHSA-37g9-w4hg-h9qr). The browser build uses the native WebSocket, so forcing the

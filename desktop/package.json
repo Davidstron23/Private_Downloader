@@ -6,11 +6,45 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "esbuild main.ts --bundle --platform=node --external:electron --outfile=dist/main.js",
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder --win portable --publish never"
   },
   "devDependencies": {
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
+  },
+  "author": "David Ariza",
+  "build": {
+    "appId": "com.davidstron23.private-downloader",
+    "productName": "Private Downloader",
+    "directories": {
+      "output": "dist/release"
+    },
+    "files": [
+      "dist/main.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "frontend/dist"
+      },
+      {
+        "from": "../docs/brand/icon.ico",
+        "to": "docs/brand/icon.ico"
+      }
+    ],
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
+    "win": {
+      "icon": "../docs/brand/icon.ico"
+    },
+    "portable": {
+      "unpackDirName": true,
+      "artifactName": "Private-Downloader-${version}-portable.${ext}"
+    }
   }
 }

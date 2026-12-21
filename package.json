@@ -11,6 +11,7 @@
     "start": "pnpm install --frozen-lockfile && pnpm dev",
     "dev": "pnpm --parallel -r dev",
     "desktop": "pnpm build && pnpm --filter ./desktop start",
+    "dist": "pnpm build && pnpm --filter ./desktop dist",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
