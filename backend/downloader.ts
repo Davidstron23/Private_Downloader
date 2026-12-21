@@ -197,21 +197,6 @@ export const resolveYtdlpCommand = createYtdlpResolver(probeCommand);
 const YTDLP_MISSING_MESSAGE =
   'yt-dlp no está instalado. Descarga el ejecutable de yt-dlp y ponlo en el PATH, o indica su ruta en la variable YTDLP_PATH.';
 
-// ---- Validation ----
-
-export function isValidYouTubeUrl(url: string): boolean {
-  if (!url || typeof url !== 'string') return false;
-
-  const patterns: RegExp[] = [
-    /^(https?:\/\/)?(www\.)?youtube\.com\/watch\?v=[\w-]+(&[\w-]+=[\w-]+)*/,
-    /^(https?:\/\/)?(www\.)?youtu\.be\/[\w-]+(\?[\w-]+=[\w-]+(&[\w-]+=[\w-]+)*)*/,
-    /^(https?:\/\/)?(www\.)?youtube\.com\/shorts\/[\w-]+/,
-    /^(https?:\/\/)?music\.youtube\.com\/watch\?v=[\w-]+(&[\w-]+=[\w-]+)*/,
-  ];
-
-  return patterns.some((pattern) => pattern.test(url.trim()));
-}
-
 // ---- Video info ----
 
 export async function getVideoInfo(url: string, signal?: AbortSignal): Promise<VideoInfo> {
