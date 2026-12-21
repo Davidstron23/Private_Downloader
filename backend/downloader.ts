@@ -135,6 +135,14 @@ export function ytdlpCommand(env: NodeJS.ProcessEnv = process.env): string {
   return env.YTDLP_PATH?.trim() || 'yt-dlp';
 }
 
+// YouTube exige ejecutar JavaScript. El propio Node hace de motor y, en la app, lo hace Electron,
+// que con ELECTRON_RUN_AS_NODE se comporta como Node: así no hay que instalar otro programa.
+const JS_RUNTIME_ARGS = ['--js-runtimes', `node:${process.execPath}`];
+const YTDLP_SPAWN_OPTIONS = {
+  windowsHide: true,
+  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+};
+
 // Lanza "<comando> --version": true si termina bien, false si falla o tarda demasiado.
 function probeCommand(command: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -170,8 +178,8 @@ export function createYtdlpResolver(
   let cached: string | null = null;
   let inFlight: Promise<string | null> | null = null;
   return () => {
-    if (cached) return Promise.resolve(cached);
     const command = getCommand();
+    if (cached === command) return Promise.resolve(cached);
     inFlight ??= probe(command)
       .then((ok) => {
         if (ok) cached = command;
@@ -212,6 +220,7 @@ export async function getVideoInfo(url: string, signal?: AbortSignal): Promise<V
   if (signal?.aborted) throw new CancelledError();
   return new Promise((resolve, reject) => {
     const args: string[] = [
+      ...JS_RUNTIME_ARGS,
       '--dump-json',
       '--no-download',
       '--no-warnings',
@@ -219,7 +228,7 @@ export async function getVideoInfo(url: string, signal?: AbortSignal): Promise<V
       url.trim(),
     ];
 
-    const process: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
+    const process: ChildProcessWithoutNullStreams = spawn(command, args, YTDLP_SPAWN_OPTIONS);
 
     let stdout = '';
     let stderr = '';
@@ -273,6 +282,7 @@ export function buildDownloadArgs(url: string, format: string): string[] {
 
   // UTF-8 forzado: en Windows la consola no lo es y las rutas con tildes llegarían rotas
   const common: string[] = [
+    ...JS_RUNTIME_ARGS,
     '--newline',
     '--encoding',
     'utf-8',
@@ -326,7 +336,7 @@ export async function downloadAudio(
   return new Promise((resolve, reject) => {
     const args: string[] = buildDownloadArgs(url, format);
 
-    const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, { windowsHide: true });
+    const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, YTDLP_SPAWN_OPTIONS);
     let lastFilename = '';
     let stderr = '';
     // Rutas que yt-dlp está escribiendo, para borrarlas si se cancela

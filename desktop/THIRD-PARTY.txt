@@ -1,0 +1,17 @@
+Private Downloader incluye estos programas, sin modificar. Cada uno conserva su licencia.
+Private Downloader includes these programs, unmodified. Each one keeps its own license.
+
+yt-dlp
+  Licencia / License: Unlicense. El ejecutable incluye componentes GPLv3+ / The executable includes GPLv3+ components.
+  Código / Source: https://github.com/yt-dlp/yt-dlp
+
+FFmpeg (ffmpeg.exe, ffprobe.exe), compilado por / built by gyan.dev
+  Licencia / License: GPLv3, en / in ffmpeg-LICENSE.txt
+  Código / Source: la versión exacta está en / the exact version is in ffmpeg-README.txt
+
+7-Zip (7za.exe, descomprime la app al abrirla por primera vez / unpacks the app the first time)
+  Licencia / License: GNU LGPL y otras / and others, en / in 7zip-LICENSE.txt
+  Código / Source: https://www.7-zip.org
+
+Electron
+  Licencias / Licenses: LICENSE.electron.txt y / and LICENSES.chromium.html
