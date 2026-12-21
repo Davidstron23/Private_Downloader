@@ -178,8 +178,8 @@ export function createYtdlpResolver(
   let cached: string | null = null;
   let inFlight: Promise<string | null> | null = null;
   return () => {
-    if (cached) return Promise.resolve(cached);
     const command = getCommand();
+    if (cached === command) return Promise.resolve(cached);
     inFlight ??= probe(command)
       .then((ok) => {
         if (ok) cached = command;

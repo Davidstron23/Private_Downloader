@@ -158,6 +158,17 @@ describe('createYtdlpResolver', () => {
     expect(calls).toBe(2);
   });
 
+  it('si cambia la ruta de yt-dlp, usa la nueva sin reiniciar', async () => {
+    let command = 'a';
+    const resolve = createYtdlpResolver(
+      async () => true,
+      () => command,
+    );
+    expect(await resolve()).toBe('a');
+    command = 'b';
+    expect(await resolve()).toBe('b');
+  });
+
   it('guarda el acierto: no vuelve a probar', async () => {
     let calls = 0;
     const resolve = createYtdlpResolver(

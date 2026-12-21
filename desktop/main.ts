@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron';
 import path from 'path';
+import { BUNDLED_YTDLP, newestYtdlp, updateYtdlp } from './ytdlp';
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const TOOLS_DIR = path.join(__dirname, '..', '..', 'desktop', 'tools');
@@ -12,6 +13,10 @@ async function start(): Promise<void> {
   process.env.DOWNLOADS_DIR ||= path.join(app.getPath('music'), 'Private Downloader');
   // Las herramientas incluidas en la app, por delante de las que haya instaladas.
   process.env.PATH = `${TOOLS_DIR}${path.delimiter}${process.env.PATH}`;
+  const useOwnYtdlp = !process.env.YTDLP_PATH;
+  const ytdlpDir = path.join(app.getPath('userData'), 'yt-dlp');
+  const downloaded = useOwnYtdlp ? newestYtdlp(ytdlpDir, BUNDLED_YTDLP.version) : null;
+  if (downloaded) process.env.YTDLP_PATH = downloaded.file;
   // Se importa aquí porque el backend lee el entorno al cargarse.
   const { startServer } = await import('../backend/server');
   // Puerto fijo si se puede: el tema se guarda por dirección y se perdería al cambiarla.
@@ -31,6 +36,14 @@ async function start(): Promise<void> {
     win = null;
   });
   await win.loadURL(`http://127.0.0.1:${port}`);
+  if (useOwnYtdlp) {
+    // Si falla (sin conexión, por ejemplo) se sigue con la versión que haya.
+    updateYtdlp(ytdlpDir, downloaded?.version ?? BUNDLED_YTDLP.version)
+      .then((file) => {
+        if (file) process.env.YTDLP_PATH = file;
+      })
+      .catch((err: Error) => console.error('No se pudo actualizar yt-dlp:', err.message));
+  }
 }
 
 if (app.requestSingleInstanceLock()) {

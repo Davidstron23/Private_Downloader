@@ -1,30 +1,17 @@
 // Descarga las herramientas que van dentro del .exe, en versiones fijas y con su huella comprobada.
 import { execFileSync } from 'child_process';
-import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { BUNDLED_YTDLP, download } from './ytdlp.ts';
 
-const YTDLP = {
-  url: 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe',
-  sha256: '4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6',
-};
+const YTDLP_URL = `https://github.com/yt-dlp/yt-dlp/releases/download/${BUNDLED_YTDLP.version}/yt-dlp.exe`;
 const FFMPEG = {
   url: 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.7z',
   sha256: '835b9a733445ba7a56a37a26cf7bde84e2f3ce7da2a8ec984276bb2abb1b922c',
 };
 const TOOLS_DIR = path.resolve('tools');
 const DONE_FILE = path.resolve('dist', 'tools.txt');
-const VERSIONS = `${YTDLP.sha256} ${FFMPEG.sha256}`;
-
-async function download({ url, sha256 }: { url: string; sha256: string }, file: string) {
-  console.log(`Descargando ${url}`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url} respondió ${res.status}`);
-  const data = Buffer.from(await res.arrayBuffer());
-  const actual = createHash('sha256').update(data).digest('hex');
-  if (actual !== sha256) throw new Error(`La huella de ${url} no coincide: ${actual}`);
-  fs.writeFileSync(file, data);
-}
+const VERSIONS = `${BUNDLED_YTDLP.sha256} ${FFMPEG.sha256}`;
 
 async function main() {
   if (
@@ -39,9 +26,10 @@ async function main() {
   fs.mkdirSync(path.dirname(DONE_FILE), { recursive: true });
 
   const archive = path.resolve('dist', 'ffmpeg.7z');
+  console.log('Descargando yt-dlp y ffmpeg...');
   await Promise.all([
-    download(YTDLP, path.join(TOOLS_DIR, 'yt-dlp.exe')),
-    download(FFMPEG, archive),
+    download(YTDLP_URL, BUNDLED_YTDLP.sha256, path.join(TOOLS_DIR, 'yt-dlp.exe')),
+    download(FFMPEG.url, FFMPEG.sha256, archive),
   ]);
   // El tar de Windows abre 7z; el de Git Bash, que puede ir antes en el PATH, no.
   execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), [
