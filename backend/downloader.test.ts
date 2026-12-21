@@ -100,6 +100,13 @@ describe('buildDownloadArgs', () => {
     expect(args[args.indexOf('--audio-format') + 1]).toBe('mp3');
     expect(args).not.toContain('--merge-output-format');
   });
+
+  it('le pasa a yt-dlp el motor de JavaScript de la app', () => {
+    for (const format of ['mp3', 'mp4']) {
+      const args = buildDownloadArgs('https://youtu.be/dQw4w9WgXcQ', format);
+      expect(args[args.indexOf('--js-runtimes') + 1], format).toBe(`node:${process.execPath}`);
+    }
+  });
 });
 
 describe('ytdlpCommand', () => {

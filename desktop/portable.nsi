@@ -66,7 +66,7 @@ Section
   ClearErrors
   ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" $R0' $0
   ${If} ${Errors}
-    MessageBox MB_OK|MB_ICONSTOP "No se pudo abrir ${PRODUCT_NAME}. Comprueba que tienes al menos 500 MB libres en el disco y vuelve a intentarlo."
+    MessageBox MB_OK|MB_ICONSTOP "No se pudo abrir ${PRODUCT_NAME}. Comprueba que tienes al menos 1 GB libre en el disco y vuelve a intentarlo."
     StrCpy $0 1
   ${EndIf}
   SetErrorLevel $0

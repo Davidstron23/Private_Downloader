@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, Menu } from 'electron';
 import path from 'path';
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend', 'dist');
+const TOOLS_DIR = path.join(__dirname, '..', '..', 'desktop', 'tools');
 const ICON = path.join(__dirname, '..', '..', 'docs', 'brand', 'icon.ico');
 
 let win: BrowserWindow | null = null;
@@ -9,7 +10,9 @@ let closeServer: (() => Promise<void>) | undefined;
 
 async function start(): Promise<void> {
   process.env.DOWNLOADS_DIR ||= path.join(app.getPath('music'), 'Private Downloader');
-  // Se importa aquí porque el backend lee DOWNLOADS_DIR al cargarse.
+  // Las herramientas incluidas en la app, por delante de las que haya instaladas.
+  process.env.PATH = `${TOOLS_DIR}${path.delimiter}${process.env.PATH}`;
+  // Se importa aquí porque el backend lee el entorno al cargarse.
   const { startServer } = await import('../backend/server');
   // Puerto fijo si se puede: el tema se guarda por dirección y se perdería al cambiarla.
   const { port, close } = await startServer({ port: 3007, frontendDir: FRONTEND_DIR });

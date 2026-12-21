@@ -7,7 +7,7 @@
   "scripts": {
     "build": "esbuild main.ts --bundle --platform=node --external:electron --outfile=dist/main.js",
     "start": "electron .",
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "node fetch-tools.ts && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
@@ -34,6 +34,10 @@
       {
         "from": "../docs/brand/icon.ico",
         "to": "docs/brand/icon.ico"
+      },
+      {
+        "from": "tools",
+        "to": "desktop/tools"
       }
     ],
     "electronLanguages": [
