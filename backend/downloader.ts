@@ -3,17 +3,10 @@ import path from 'path';
 import fs from 'fs';
 import { cleanTitle, stripYoutubeId, uniqueFilename } from './filename';
 import { CancelledError, killTree, partialFiles } from './cancel';
+import { formatKind } from './converter';
+import type { FormatKind } from '../shared/formats';
 
 // ---- Types ----
-
-export interface FormatConfig {
-  label: string;
-  extension: string;
-  description: string;
-  lossy: boolean;
-  kind: 'audio' | 'video';
-  videoSelector?: string;
-}
 
 export interface VideoInfo {
   title: string;
@@ -51,80 +44,25 @@ export interface DependencyStatus {
 export const DOWNLOADS_DIR: string =
   process.env.DOWNLOADS_DIR || path.join(__dirname, '..', 'downloads');
 
-export const SUPPORTED_FORMATS: Record<string, FormatConfig> = {
-  mp3: {
-    label: 'MP3',
-    extension: 'mp3',
-    description: 'El más compatible. Funciona en todo.',
-    lossy: true,
-    kind: 'audio',
-  },
-  ogg: {
-    label: 'OGG Vorbis',
-    extension: 'vorbis',
-    description: 'Popular en videojuegos y mods.',
-    lossy: true,
-    kind: 'audio',
-  },
-  opus: {
-    label: 'Opus',
-    extension: 'opus',
-    description: 'El más moderno y eficiente.',
-    lossy: true,
-    kind: 'audio',
-  },
-  m4a: {
-    label: 'M4A (AAC)',
-    extension: 'm4a',
-    description: 'Formato Apple/iTunes.',
-    lossy: true,
-    kind: 'audio',
-  },
-  wav: {
-    label: 'WAV',
-    extension: 'wav',
-    description: 'Sin compresión. Archivos grandes, calidad perfecta.',
-    lossy: false,
-    kind: 'audio',
-  },
-  flac: {
-    label: 'FLAC',
-    extension: 'flac',
-    description: 'Compresión sin pérdida. Como un ZIP para audio.',
-    lossy: false,
-    kind: 'audio',
-  },
-  mp4: {
-    label: 'MP4',
-    extension: 'mp4',
-    description: 'Vídeo con imagen y sonido. Se reproduce en cualquier sitio.',
-    lossy: true,
-    kind: 'video',
-    videoSelector: 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
-  },
-  webm: {
-    label: 'WebM',
-    extension: 'webm',
-    description: 'Vídeo en el formato nativo de YouTube (VP9 + Opus).',
-    lossy: true,
-    kind: 'video',
-    videoSelector: 'bv*[ext=webm]+ba[ext=webm]/b[ext=webm]/bv*+ba/b',
-  },
-  mkv: {
-    label: 'MKV',
-    extension: 'mkv',
-    description: 'Vídeo con la mejor calidad disponible. Ideal para editar o archivar.',
-    lossy: true,
-    kind: 'video',
-    videoSelector: 'bv*+ba/b',
-  },
+// Lo único propio de yt-dlp: --audio-format llama vorbis a ogg y mp4 y webm tienen su selector.
+// mkv usa el selector de reserva.
+const AUDIO_FORMAT_NAMES: Record<string, string> = { ogg: 'vorbis' };
+const VIDEO_SELECTORS: Record<string, string> = {
+  mp4: 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
+  webm: 'bv*[ext=webm]+ba[ext=webm]/b[ext=webm]/bv*+ba/b',
 };
+
+function downloadKind(format: string): FormatKind {
+  const kind = formatKind(format);
+  if (!kind) throw new Error(`Formato no admitido: ${format}`);
+  return kind;
+}
 
 if (!fs.existsSync(DOWNLOADS_DIR)) {
   fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 }
 
-function kindDir(kind: 'audio' | 'video'): string {
+function kindDir(kind: FormatKind): string {
   return path.join(DOWNLOADS_DIR, kind === 'video' ? 'Video' : 'Audio');
 }
 
@@ -259,11 +197,8 @@ export async function getVideoInfo(url: string, signal?: AbortSignal): Promise<V
 // ---- Download arguments ----
 
 export function buildDownloadArgs(url: string, format: string): string[] {
-  const formatConfig: FormatConfig = SUPPORTED_FORMATS[format];
-  const outputTemplate: string = path.join(
-    kindDir(formatConfig.kind),
-    '%(title)s [%(id)s].%(ext)s',
-  );
+  const kind = downloadKind(format);
+  const outputTemplate: string = path.join(kindDir(kind), '%(title)s [%(id)s].%(ext)s');
 
   // UTF-8 forzado: en Windows la consola no lo es y las rutas con tildes llegarían rotas
   const common: string[] = [
@@ -277,13 +212,13 @@ export function buildDownloadArgs(url: string, format: string): string[] {
     url.trim(),
   ];
 
-  if (formatConfig.kind === 'video') {
+  if (kind === 'video') {
     return [
       '--no-warnings',
       '-f',
-      formatConfig.videoSelector ?? 'bv*+ba/b',
+      VIDEO_SELECTORS[format] ?? 'bv*+ba/b',
       '--merge-output-format',
-      formatConfig.extension,
+      format,
       ...common,
     ];
   }
@@ -292,7 +227,7 @@ export function buildDownloadArgs(url: string, format: string): string[] {
     '--no-warnings',
     '-x',
     '--audio-format',
-    formatConfig.extension,
+    AUDIO_FORMAT_NAMES[format] ?? format,
     '--audio-quality',
     '0',
     ...common,
@@ -307,10 +242,7 @@ export async function downloadAudio(
   onProgress: (progress: DownloadProgress) => void = () => {},
   signal?: AbortSignal,
 ): Promise<DownloadResult> {
-  const formatConfig: FormatConfig | undefined = SUPPORTED_FORMATS[format];
-  if (!formatConfig) {
-    throw new Error(`Formato no admitido: ${format}`);
-  }
+  const kind = downloadKind(format);
 
   if (signal?.aborted) throw new CancelledError();
 
@@ -405,7 +337,7 @@ export async function downloadAudio(
         return;
       }
 
-      const kindFolder: string = kindDir(formatConfig.kind);
+      const kindFolder: string = kindDir(kind);
       let filepath: string = lastFilename;
       const expectedExt: string = format === 'ogg' ? '.ogg' : `.${format}`;
 

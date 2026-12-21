@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { uniqueFilename } from './filename';
 import { CancelledError } from './cancel';
+import { FORMATS, FormatKind } from '../shared/formats';
 
 // Opciones para recodificar cada tipo de flujo; mp4 y webm llevan vídeo y audio.
 const AUDIO_ENCODE: Record<string, string[]> = {
@@ -56,19 +57,12 @@ const COPY_VIDEO: Record<string, (stream: StreamInfo) => boolean> = {
   webm: (s) => ['vp8', 'vp9', 'av1'].includes(s.codec),
 };
 
-export type MediaKind = 'audio' | 'video';
-
-const AUDIO_FORMATS = ['mp3', 'ogg', 'opus', 'm4a', 'flac', 'wav'];
-const VIDEO_FORMATS = ['mp4', 'webm', 'mkv'];
-
-export function formatKind(format: string): MediaKind | undefined {
-  if (AUDIO_FORMATS.includes(format)) return 'audio';
-  if (VIDEO_FORMATS.includes(format)) return 'video';
-  return undefined;
+export function formatKind(format: string): FormatKind | undefined {
+  return FORMATS.find((f) => f.value === format)?.kind;
 }
 
 // De un vídeo se puede extraer el audio, pero un audio no se convierte en vídeo.
-export function canConvert(input: MediaKind, output: MediaKind): boolean {
+export function canConvert(input: FormatKind, output: FormatKind): boolean {
   return !(input === 'audio' && output === 'video');
 }
 
@@ -146,39 +140,16 @@ export function buildConvertArgs(
   ];
 }
 
-const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus', '.aac', '.wma'];
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv', '.mov', '.avi', '.m4v', '.wmv', '.flv'];
-
-export function inputKind(filename: string): MediaKind | null {
-  const ext = path.extname(filename).toLowerCase();
-  if (AUDIO_EXTENSIONS.includes(ext)) return 'audio';
-  if (VIDEO_EXTENSIONS.includes(ext)) return 'video';
-  return null;
-}
-
-// En SUPPORTED_FORMATS la extensión de ogg es 'vorbis' (cosa de yt-dlp): aquí va la real.
-const OUTPUT_EXTENSIONS: Record<string, string> = {
-  mp3: '.mp3',
-  ogg: '.ogg',
-  opus: '.opus',
-  m4a: '.m4a',
-  flac: '.flac',
-  wav: '.wav',
-  mp4: '.mp4',
-  webm: '.webm',
-  mkv: '.mkv',
-};
-
 export function conversionOutputName(originalName: string, format: string, dir: string): string {
   const base = path.basename(originalName, path.extname(originalName));
-  return uniqueFilename(dir, base, OUTPUT_EXTENSIONS[format]);
+  return uniqueFilename(dir, base, `.${format}`);
 }
 
 export function isSameFormat(originalName: string, format: string): boolean {
-  return path.extname(originalName).toLowerCase() === OUTPUT_EXTENSIONS[format];
+  return path.extname(originalName).toLowerCase() === `.${format}`;
 }
 
-export const CONVERT_FORMATS = Object.keys(OUTPUT_EXTENSIONS);
+export const CONVERT_FORMATS = FORMATS.map((f) => f.value);
 
 // Último out_time_us (microsegundos) de un bloque de salida de -progress, en segundos.
 export function parseProgressTime(text: string): number | null {
