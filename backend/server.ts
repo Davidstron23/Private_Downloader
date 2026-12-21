@@ -27,7 +27,7 @@ import {
   formatKind,
   inputKind,
   isSameFormat,
-  probeDuration,
+  probeMedia,
   progressPercent,
 } from './converter';
 import {
@@ -228,7 +228,8 @@ const convert = async (req: Request, res: Response) => {
     const filename = conversionOutputName(originalName, format, outDir);
 
     // A partir de aquí la respuesta es un stream NDJSON: un evento JSON por línea.
-    const duration = await probeDuration(file.path);
+    const info = await probeMedia(file.path);
+    const { duration } = info;
     res.status(200);
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
@@ -263,6 +264,7 @@ const convert = async (req: Request, res: Response) => {
         file.path,
         outPath,
         format,
+        info,
         (seconds) => {
           const percent = progressPercent(seconds, duration);
           if (percent !== null) sendPercent(percent);
