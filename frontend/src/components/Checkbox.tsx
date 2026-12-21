@@ -1,5 +1,4 @@
 import { CheckStroke } from './icons';
-import './library.css';
 
 interface CheckboxProps {
   checked: boolean | 'mixed';

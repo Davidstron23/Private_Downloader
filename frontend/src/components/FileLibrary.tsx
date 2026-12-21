@@ -29,7 +29,6 @@ import Segmented from './Segmented';
 import Checkbox from './Checkbox';
 import Pager from './Pager';
 import { bulkDeleteMessage, selectedCountLabel } from '../ui';
-import './library.css';
 
 interface FileItem {
   filename: string;
