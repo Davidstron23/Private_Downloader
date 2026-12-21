@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import {
   buildDownloadArgs,
@@ -161,5 +163,19 @@ describe('createYtdlpResolver', () => {
     await resolve();
     expect(await resolve()).toBe('a');
     expect(calls).toBe(1);
+  });
+});
+
+describe('DOWNLOADS_DIR', () => {
+  it('usa la carpeta indicada en la variable de entorno', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'descargas-'));
+    vi.stubEnv('DOWNLOADS_DIR', dir);
+    vi.resetModules();
+    try {
+      expect((await import('./downloader')).DOWNLOADS_DIR).toBe(dir);
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
