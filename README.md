@@ -8,6 +8,10 @@ Download YouTube videos, or just their audio, to your own computer, without ads,
 
 It runs locally: your computer does the downloading and keeps the files. Nothing goes through a third-party server.
 
+### Download
+
+On Windows, download the `.exe` from the [latest release](https://github.com/Davidstron23/Private_Downloader/releases/latest) and open it. There is nothing to install. More in [Desktop app](#desktop-app-windows).
+
 ### Features
 
 - Paste links one per line, or separated by commas or spaces.
@@ -92,20 +96,26 @@ For personal use. Only download content you have the right to download, and resp
 pnpm dist
 ```
 
-This builds a portable `.exe` in `desktop/dist/release/`. Copy it anywhere and open it: there is nothing to install, because yt-dlp and ffmpeg are inside. It has to be built on Windows.
+Most people only need the [latest release](https://github.com/Davidstron23/Private_Downloader/releases/latest). The command above builds the same portable `.exe` in `desktop/dist/release/`. Copy it anywhere and open it: there is nothing to install, because yt-dlp and ffmpeg are inside. It has to be built on Windows.
 
 - Files are saved in the `Private Downloader` folder inside your Music folder, instead of `downloads/`.
 - The first time you open each version it takes a few seconds, because it unpacks about 550 MB in `%LOCALAPPDATA%\Private Downloader`. After that it opens in about two seconds. If you stop using the app, you can delete that folder.
 - yt-dlp keeps itself up to date: the app checks for a new version on GitHub at most once a day.
 - Windows may warn about an unknown publisher, because the file is not signed.
 
-The licenses of the bundled programs are listed in [THIRD-PARTY.txt](desktop/THIRD-PARTY.txt).
+### License
+
+The code is under the [MIT license](LICENSE). The bundled programs keep their own licenses, listed in [THIRD-PARTY.txt](desktop/THIRD-PARTY.txt).
 
 ## Español
 
 Descarga vídeos de YouTube, o solo su audio, en tu propio ordenador, sin anuncios, ventanas emergentes ni rastreo. Pega uno o varios enlaces, o arrastra un CSV o un Excel con una lista, elige el formato y sigue el progreso en directo.
 
 Funciona en local: tu ordenador hace la descarga y guarda los ficheros. Nada pasa por un servidor de terceros.
+
+### Descargar la app
+
+En Windows, baja el `.exe` de la [última versión](https://github.com/Davidstron23/Private_Downloader/releases/latest) y ábrelo. No hay que instalar nada. Más detalles en [App de escritorio](#app-de-escritorio-windows).
 
 ### Qué hace
 
@@ -189,11 +199,13 @@ Para uso personal. Descarga solo contenido que tengas derecho a descargar y resp
 pnpm dist
 ```
 
-Genera un `.exe` portable en `desktop/dist/release/`. Cópialo a donde quieras y ábrelo: no hay nada que instalar, porque yt-dlp y ffmpeg van dentro. Hay que generarlo en Windows.
+Casi siempre basta con la [última versión](https://github.com/Davidstron23/Private_Downloader/releases/latest) publicada. Ese comando genera el mismo `.exe` portable en `desktop/dist/release/`. Cópialo a donde quieras y ábrelo: no hay nada que instalar, porque yt-dlp y ffmpeg van dentro. Hay que generarlo en Windows.
 
 - Los ficheros se guardan en la carpeta `Private Downloader` dentro de tu carpeta de Música, en lugar de en `downloads/`.
 - La primera vez que abres cada versión tarda unos segundos, porque descomprime unos 550 MB en `%LOCALAPPDATA%\Private Downloader`. Después se abre en unos dos segundos. Si dejas de usar la app, puedes borrar esa carpeta.
 - yt-dlp se mantiene al día solo: la app busca una versión nueva en GitHub como mucho una vez al día.
 - Windows puede avisar de que el editor es desconocido, porque el fichero no está firmado.
 
-Las licencias de los programas incluidos están en [THIRD-PARTY.txt](desktop/THIRD-PARTY.txt).
+### Licencia
+
+El código tiene [licencia MIT](LICENSE). Los programas incluidos conservan la suya, y están en [THIRD-PARTY.txt](desktop/THIRD-PARTY.txt).
