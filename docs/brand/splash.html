@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Imagen de carga (560 × 320)</title>
+    <style>
+      @font-face {
+        font-family: Sora;
+        font-weight: 400;
+        src: url('../../frontend/node_modules/@fontsource/sora/files/sora-latin-400-normal.woff2');
+      }
+      @font-face {
+        font-family: Sora;
+        font-weight: 600;
+        src: url('../../frontend/node_modules/@fontsource/sora/files/sora-latin-600-normal.woff2');
+      }
+      body {
+        position: relative;
+        width: 560px;
+        height: 320px;
+        margin: 0;
+        overflow: hidden;
+        font-family: Sora;
+        background: #081615;
+      }
+      img,
+      h1,
+      p,
+      div {
+        position: absolute;
+        margin: 0;
+        white-space: nowrap;
+      }
+      img {
+        left: 236px;
+        top: -62px;
+        width: 470px;
+      }
+      h1 {
+        left: 32px;
+        top: 192px;
+        font-size: 27px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: #f3efe6;
+      }
+      p {
+        left: 33px;
+        top: 236px;
+        font-size: 14px;
+        color: #a9bab6;
+      }
+      /* Hueco de la barra: portable.nsi la rellena con estas mismas medidas. */
+      div {
+        left: 33px;
+        top: 274px;
+        width: 262px;
+        height: 6px;
+        background: #1c3a36;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="brand-tower.svg" alt="" />
+    <h1>Private Downloader</h1>
+    <p>Abriendo. Tarda unos segundos.</p>
+    <div></div>
+  </body>
+</html>

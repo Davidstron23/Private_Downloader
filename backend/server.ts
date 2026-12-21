@@ -1,11 +1,11 @@
 import express, { NextFunction, Request, Response } from 'express';
 import http from 'http';
 import { Server, Socket } from 'socket.io';
-import cors from 'cors';
 import multer, { FileFilterCallback } from 'multer';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { AddressInfo } from 'net';
 
 import {
   downloadAudio,
@@ -52,14 +52,24 @@ interface DownloadStartData {
 const app = express();
 const server = http.createServer(app);
 
+// Las webs que visita el usuario también pueden llamar a localhost: solo se atiende a páginas
+// servidas desde este ordenador. Mirar Host frena los dominios ajenos que apuntan a 127.0.0.1.
+function isLocalRequest({ host, origin }: http.IncomingHttpHeaders): boolean {
+  return [`http://${host}`, origin ?? 'http://localhost'].every(
+    (url) => URL.canParse(url) && ['localhost', '127.0.0.1'].includes(new URL(url).hostname),
+  );
+}
+
 const io = new Server(server, {
-  cors: {
-    origin: ['http://localhost:5173', 'http://localhost:3000'],
-    methods: ['GET', 'POST'],
-  },
+  allowRequest: (req, callback) => callback(null, isLocalRequest(req.headers)),
 });
 
-app.use(cors());
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (!isLocalRequest(req.headers)) {
+    return res.status(403).json({ error: 'Acceso denegado' });
+  }
+  next();
+});
 app.use(express.json());
 
 // Error de validación con el código HTTP que debe recibir el cliente.
@@ -92,7 +102,16 @@ function fixFilename(name: string): string {
   return Buffer.from(name, 'latin1').toString('utf8');
 }
 
-const PORT: number = parseInt(process.env.PORT || '3007', 10);
+// Descargas y conversiones en marcha, para esperar a que limpien al cerrar.
+const jobs = new Set<Promise<unknown>>();
+
+function tracked<A extends unknown[]>(handler: (...args: A) => Promise<unknown>) {
+  return (...args: A): Promise<unknown> => {
+    const job = handler(...args).finally(() => jobs.delete(job));
+    jobs.add(job);
+    return job;
+  };
+}
 
 // ---- HTTP Routes ----
 
@@ -180,7 +199,7 @@ app.post('/api/files/delete', (req: Request, res: Response) => {
   res.json(deleteLibraryFiles(DOWNLOADS_DIR, paths));
 });
 
-app.post('/api/convert', convertUpload.single('file'), async (req: Request, res: Response) => {
+const convert = async (req: Request, res: Response) => {
   const file = req.file;
   if (!file) {
     return res.status(400).json({ error: 'No se ha enviado ningún fichero' });
@@ -279,9 +298,15 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
     });
     res.end();
   } finally {
-    fs.rm(file.path, { force: true }, () => {});
+    await fs.promises.rm(file.path, { force: true }).catch(() => {});
   }
-});
+};
+
+app.post('/api/convert', convertUpload.single('file'), tracked(convert));
+
+// startServer monta aquí la página compilada: tiene que ir antes del manejador de errores, que va el último.
+const frontendRouter = express.Router();
+app.use(frontendRouter);
 
 // Errores de multer y de los filtros: JSON en vez de la traza HTML de Express.
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
@@ -306,7 +331,7 @@ io.on('connection', (socket: Socket) => {
 
   let controller: AbortController | null = null;
 
-  socket.on('download:start', async (data: DownloadStartData) => {
+  const startDownload = async (data: DownloadStartData) => {
     const { urls, format = 'mp3' } = data;
     controller?.abort();
     const ac = new AbortController();
@@ -356,7 +381,7 @@ io.on('connection', (socket: Socket) => {
       try {
         try {
           console.log('Getting video info...');
-          const info = await getVideoInfo(url);
+          const info = await getVideoInfo(url, ac.signal);
           console.log(`Got info: ${info.title}`);
           socket.emit('download:info', {
             url,
@@ -404,7 +429,9 @@ io.on('connection', (socket: Socket) => {
     if (!ac.signal.aborted) {
       socket.emit('queue:done', { total: validUrls.length });
     }
-  });
+  };
+
+  socket.on('download:start', tracked(startDownload));
 
   socket.on('download:cancel', () => {
     controller?.abort();
@@ -419,28 +446,62 @@ io.on('connection', (socket: Socket) => {
 
 // ---- Start ----
 
-process.on('uncaughtException', (err) => {
-  console.error('Uncaught exception:', err.message);
-});
-
-process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled rejection:', reason);
-});
-
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
-const migrated = migrateRootFiles(DOWNLOADS_DIR);
-if (migrated > 0) {
-  console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
+interface StartOptions {
+  port: number;
+  frontendDir?: string;
 }
 
-server.listen(PORT, () => {
+function listen(port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+}
+
+export async function startServer({
+  port,
+  frontendDir,
+}: StartOptions): Promise<{ port: number; close: () => Promise<void> }> {
+  if (frontendDir) {
+    frontendRouter.use(express.static(frontendDir));
+  }
+
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
+  const migrated = migrateRootFiles(DOWNLOADS_DIR);
+  if (migrated > 0) {
+    console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
+  }
+
+  try {
+    await listen(port);
+  } catch (err) {
+    // Solo con la página incluida: en desarrollo, Vite busca el backend en el puerto fijo.
+    if (!frontendDir || (err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
+    await listen(0);
+  }
+
+  const realPort = (server.address() as AddressInfo).port;
   console.log('');
   console.log('  ╔══════════════════════════════════════════════╗');
   console.log('  ║       🎵 Private Downloader - Backend        ║');
-  console.log(`  ║       Running on http://localhost:${PORT}    ║`);
+  console.log(`  ║       Running on http://localhost:${realPort}    ║`);
   console.log('  ╚══════════════════════════════════════════════╝');
   console.log('');
-});
+
+  return {
+    port: realPort,
+    // Al cortar las conexiones, cada descarga o conversión se cancela y borra sus restos.
+    close: async () => {
+      const closed = io.close();
+      server.closeAllConnections();
+      await closed;
+      await Promise.allSettled(jobs);
+    },
+  };
+}
