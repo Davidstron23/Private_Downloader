@@ -13,7 +13,10 @@ import {
   isMissingAudioError,
   parseProgressTime,
   progressPercent,
-  parseDuration,
+  parseProbe,
+  NO_INFO,
+  type MediaInfo,
+  type StreamInfo,
 } from './converter';
 
 describe('canConvert', () => {
@@ -223,14 +226,218 @@ describe('progressPercent', () => {
   });
 });
 
-describe('parseDuration', () => {
-  it('lee la duración de ffprobe', () => {
-    expect(parseDuration('123.456000\n')).toBe(123.456);
+const h264: StreamInfo = { type: 'video', codec: 'h264', pixFmt: 'yuv420p' };
+const aac: StreamInfo = { type: 'audio', codec: 'aac', pixFmt: null };
+const opus: StreamInfo = { type: 'audio', codec: 'opus', pixFmt: null };
+
+function infoOf(streams: StreamInfo[], format = 'mov,mp4,m4a,3gp,3g2,mj2'): MediaInfo {
+  return { duration: 10, format, streams };
+}
+
+// Valor de una opción (-c:v, -c:a...) dentro de los argumentos.
+function optionValue(args: string[], option: string): string | undefined {
+  const i = args.indexOf(option);
+  return i === -1 ? undefined : args[i + 1];
+}
+
+describe('buildConvertArgs (copia de flujos)', () => {
+  it('mp4 desde h264 y aac copia los dos y mantiene faststart', () => {
+    const args = buildConvertArgs('in.mov', 'out.mp4', 'mp4', infoOf([h264, aac]));
+    expect(optionValue(args, '-c:v')).toBe('copy');
+    expect(optionValue(args, '-c:a')).toBe('copy');
+    expect(args).toContain('+faststart');
+    for (const opcion of ['-crf', '-preset', '-b:a', 'libx264']) {
+      expect(args, opcion).not.toContain(opcion);
+    }
+    expect(args.slice(0, 3)).toEqual(['-n', '-i', 'in.mov']);
+    expect(args[args.length - 1]).toBe('out.mp4');
   });
 
-  it('es null con N/A, vacío o cero', () => {
-    expect(parseDuration('N/A\n')).toBeNull();
-    expect(parseDuration('')).toBeNull();
-    expect(parseDuration('0\n')).toBeNull();
+  it('mp4 desde h264 y opus copia el vídeo y codifica el audio', () => {
+    const args = buildConvertArgs(
+      'in.mkv',
+      'out.mp4',
+      'mp4',
+      infoOf([h264, opus], 'matroska,webm'),
+    );
+    expect(optionValue(args, '-c:v')).toBe('copy');
+    expect(optionValue(args, '-c:a')).toBe('aac');
+    expect(optionValue(args, '-b:a')).toBe('192k');
+    expect(args).not.toContain('-crf');
+    expect(args).toContain('+faststart');
+  });
+
+  it('mp4 recodifica el vídeo h264 de 10 bits', () => {
+    const diezBits: StreamInfo = { type: 'video', codec: 'h264', pixFmt: 'yuv420p10le' };
+    const args = buildConvertArgs('in.mkv', 'out.mp4', 'mp4', infoOf([diezBits, aac]));
+    expect(optionValue(args, '-c:v')).toBe('libx264');
+    expect(optionValue(args, '-c:a')).toBe('copy');
+  });
+
+  it('mp4 acepta yuvj420p', () => {
+    const jpeg: StreamInfo = { type: 'video', codec: 'h264', pixFmt: 'yuvj420p' };
+    const args = buildConvertArgs('in.mov', 'out.mp4', 'mp4', infoOf([jpeg, aac]));
+    expect(optionValue(args, '-c:v')).toBe('copy');
+  });
+
+  it('mp4 recodifica el vídeo h264 si el contenedor es avi', () => {
+    const args = buildConvertArgs('in.avi', 'out.mp4', 'mp4', infoOf([h264, aac], 'avi'));
+    expect(optionValue(args, '-c:v')).toBe('libx264');
+    expect(optionValue(args, '-c:a')).toBe('copy');
+    expect(args).toContain('+faststart');
+  });
+
+  it('webm desde vp9 y opus copia los dos', () => {
+    const vp9: StreamInfo = { type: 'video', codec: 'vp9', pixFmt: 'yuv420p' };
+    const args = buildConvertArgs(
+      'in.mkv',
+      'out.webm',
+      'webm',
+      infoOf([vp9, opus], 'matroska,webm'),
+    );
+    expect(optionValue(args, '-c:v')).toBe('copy');
+    expect(optionValue(args, '-c:a')).toBe('copy');
+    for (const opcion of ['-crf', '-deadline', '-b:v', '-b:a', '-row-mt']) {
+      expect(args, opcion).not.toContain(opcion);
+    }
+  });
+
+  it('webm copia vp8, av1 y vorbis pero recodifica h264', () => {
+    const copiable = (video: string, audio: string) =>
+      buildConvertArgs(
+        'in.mkv',
+        'out.webm',
+        'webm',
+        infoOf([
+          { type: 'video', codec: video, pixFmt: 'yuv420p' },
+          { type: 'audio', codec: audio, pixFmt: null },
+        ]),
+      );
+    expect(optionValue(copiable('vp8', 'vorbis'), '-c:v')).toBe('copy');
+    expect(optionValue(copiable('vp8', 'vorbis'), '-c:a')).toBe('copy');
+    expect(optionValue(copiable('av1', 'opus'), '-c:v')).toBe('copy');
+    expect(optionValue(copiable('h264', 'aac'), '-c:v')).toBe('libvpx-vp9');
+    expect(optionValue(copiable('h264', 'aac'), '-c:a')).toBe('libopus');
+  });
+
+  it('recodifica el audio si alguno de varios flujos no encaja', () => {
+    const args = buildConvertArgs('in.mkv', 'out.mp4', 'mp4', infoOf([h264, aac, opus]));
+    expect(optionValue(args, '-c:v')).toBe('copy');
+    expect(optionValue(args, '-c:a')).toBe('aac');
+  });
+
+  it('una carátula cuenta como flujo de vídeo y fuerza la recodificación', () => {
+    const portada: StreamInfo = { type: 'video', codec: 'mjpeg', pixFmt: 'yuvj444p' };
+    const args = buildConvertArgs('in.m4a', 'out.mp4', 'mp4', infoOf([aac, portada]));
+    expect(optionValue(args, '-c:v')).toBe('libx264');
+  });
+
+  it('opus desde webm copia el audio y mantiene -vn', () => {
+    const vp9: StreamInfo = { type: 'video', codec: 'vp9', pixFmt: 'yuv420p' };
+    const args = buildConvertArgs(
+      'in.webm',
+      'out.opus',
+      'opus',
+      infoOf([vp9, opus], 'matroska,webm'),
+    );
+    expect(args).toContain('-vn');
+    expect(optionValue(args, '-c:a')).toBe('copy');
+    expect(args).not.toContain('-b:a');
+  });
+
+  it('los formatos de audio copian solo su códec y wav siempre codifica', () => {
+    const audio = (codec: string) => infoOf([{ type: 'audio', codec, pixFmt: null }]);
+    const casos: Record<string, string> = {
+      mp3: 'mp3',
+      ogg: 'vorbis',
+      opus: 'opus',
+      m4a: 'aac',
+      flac: 'flac',
+    };
+    for (const [format, codec] of Object.entries(casos)) {
+      expect(optionValue(buildConvertArgs('in', 'out', format, audio(codec)), '-c:a'), format).toBe(
+        'copy',
+      );
+      expect(
+        optionValue(buildConvertArgs('in', 'out', format, audio('pcm_s16le')), '-c:a'),
+        format,
+      ).not.toBe('copy');
+    }
+    expect(optionValue(buildConvertArgs('in', 'out', 'wav', audio('pcm_s16le')), '-c:a')).toBe(
+      'pcm_s16le',
+    );
+  });
+
+  it('sin información lo recodifica todo', () => {
+    const mp4 = buildConvertArgs('in.mov', 'out.mp4', 'mp4', NO_INFO);
+    expect(optionValue(mp4, '-c:v')).toBe('libx264');
+    expect(optionValue(mp4, '-c:a')).toBe('aac');
+    const sinFlujos = buildConvertArgs('in.mov', 'out.mp4', 'mp4', infoOf([]));
+    expect(optionValue(sinFlujos, '-c:v')).toBe('libx264');
+    expect(optionValue(buildConvertArgs('in.opus', 'out.opus', 'opus', NO_INFO), '-c:a')).toBe(
+      'libopus',
+    );
+  });
+
+  it('mkv sigue copiándolo todo', () => {
+    const args = buildConvertArgs('in.mp4', 'out.mkv', 'mkv', infoOf([h264, aac]));
+    expect(args.slice(args.indexOf('-c'), args.indexOf('-c') + 2)).toEqual(['-c', 'copy']);
+  });
+
+  it('webm codifica con las opciones de VP9 en tiempo real', () => {
+    const args = buildConvertArgs('in.mp4', 'out.webm', 'webm', NO_INFO);
+    expect(optionValue(args, '-deadline')).toBe('realtime');
+    expect(optionValue(args, '-cpu-used')).toBe('6');
+    expect(optionValue(args, '-crf')).toBe('32');
+    expect(optionValue(args, '-b:v')).toBe('0');
+    expect(optionValue(args, '-row-mt')).toBe('1');
+    expect(optionValue(args, '-b:a')).toBe('160k');
+  });
+});
+
+describe('parseProbe', () => {
+  it('lee duración, formato y flujos del JSON de ffprobe', () => {
+    const json = JSON.stringify({
+      streams: [
+        { codec_name: 'h264', codec_type: 'video', pix_fmt: 'yuv420p' },
+        { codec_name: 'aac', codec_type: 'audio' },
+      ],
+      format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', duration: '123.456000' },
+    });
+    expect(parseProbe(json)).toEqual({
+      duration: 123.456,
+      format: 'mov,mp4,m4a,3gp,3g2,mj2',
+      streams: [
+        { type: 'video', codec: 'h264', pixFmt: 'yuv420p' },
+        { type: 'audio', codec: 'aac', pixFmt: null },
+      ],
+    });
+  });
+
+  it('mantiene los flujos cuando la duración falta o es N/A', () => {
+    const streams = [{ codec_name: 'mp3', codec_type: 'audio' }];
+    const esperado = [{ type: 'audio', codec: 'mp3', pixFmt: null }];
+    for (const format of [{ format_name: 'mp3' }, { format_name: 'mp3', duration: 'N/A' }]) {
+      const info = parseProbe(JSON.stringify({ streams, format }));
+      expect(info.duration).toBeNull();
+      expect(info.streams).toEqual(esperado);
+    }
+  });
+
+  it('trata la duración cero como desconocida', () => {
+    expect(
+      parseProbe(JSON.stringify({ streams: [], format: { duration: '0' } })).duration,
+    ).toBeNull();
+  });
+
+  it('un flujo sin códec conocido sigue contando como flujo', () => {
+    const info = parseProbe(JSON.stringify({ streams: [{ codec_type: 'audio' }], format: {} }));
+    expect(info.streams).toEqual([{ type: 'audio', codec: '', pixFmt: null }]);
+  });
+
+  it('sin salida utilizable no hay duración ni flujos', () => {
+    for (const texto of ['', 'basura', '{"streams":', 'null', '[]', '42', '"hola"']) {
+      expect(parseProbe(texto), texto).toEqual(NO_INFO);
+    }
   });
 });
