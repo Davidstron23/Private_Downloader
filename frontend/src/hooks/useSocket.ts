@@ -35,7 +35,6 @@ interface QueueStatus {
 interface ServerStatus {
   status: string;
   dependencies: { ytdlp: boolean; ffmpeg: boolean };
-  formats: Record<string, unknown>;
   message: string;
 }
 
@@ -105,7 +104,6 @@ export function useSocket(): UseSocketReturn {
           setServerStatus({
             status: 'error',
             dependencies: { ytdlp: false, ffmpeg: false },
-            formats: {},
             message: 'No se puede conectar con el servidor',
           }),
         );

@@ -100,7 +100,7 @@ describe('startServer', () => {
     close = started.close;
 
     // 127.0.0.2 también es esta máquina, pero solo responde si se escucha en todas las interfaces.
-    await expect(fetch(`http://127.0.0.2:${started.port}/api/formats`)).rejects.toThrow();
+    await expect(fetch(`http://127.0.0.2:${started.port}/api/files`)).rejects.toThrow();
   });
 
   it('rechaza las peticiones y los sockets que vienen de otra web', async () => {
@@ -109,7 +109,7 @@ describe('startServer', () => {
     const { port } = started;
     const socketPath = '/socket.io/?EIO=4&transport=polling';
 
-    for (const urlPath of ['/api/formats', socketPath]) {
+    for (const urlPath of ['/api/files', socketPath]) {
       for (const origin of ['https://example.com', 'null', 'http://localhost.example.com']) {
         expect(await statusOf(port, urlPath, { origin }), `${urlPath} ${origin}`).toBe(403);
       }

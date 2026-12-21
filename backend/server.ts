@@ -11,12 +11,12 @@ import {
   downloadAudio,
   getVideoInfo,
   checkDependencies,
-  SUPPORTED_FORMATS,
   DOWNLOADS_DIR,
   DownloadProgress,
 } from './downloader';
 import { CancelledError } from './cancel';
 import { isValidYouTubeUrl } from '../shared/youtube';
+import { fileKind } from '../shared/formats';
 import {
   CONVERT_FORMATS,
   MissingAudioError,
@@ -25,7 +25,6 @@ import {
   convertFile,
   conversionOutputName,
   formatKind,
-  inputKind,
   isSameFormat,
   probeMedia,
   progressPercent,
@@ -89,7 +88,7 @@ const convertUpload = multer({
   storage: multer.diskStorage({ destination: TEMP_UPLOAD_DIR }),
   limits: { fileSize: 4 * 1024 ** 3 },
   fileFilter: (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
-    if (inputKind(fixFilename(file.originalname)) !== null) {
+    if (fileKind(fixFilename(file.originalname)) !== null) {
       cb(null, true);
     } else {
       cb(new HttpError(400, 'Solo se pueden convertir ficheros de audio o vídeo'));
@@ -120,7 +119,6 @@ app.get('/api/health', async (req: Request, res: Response) => {
   res.json({
     status: 'ok',
     dependencies: deps,
-    formats: SUPPORTED_FORMATS,
     downloadsDir: DOWNLOADS_DIR,
     message: !deps.ytdlp
       ? '⚠️ No se encuentra yt-dlp. Descarga el ejecutable y ponlo en el PATH, o indica su ruta en YTDLP_PATH'
@@ -128,10 +126,6 @@ app.get('/api/health', async (req: Request, res: Response) => {
         ? '⚠️ No se encuentra ffmpeg. Instálalo para tu sistema operativo.'
         : '✅ Todas las dependencias están listas',
   });
-});
-
-app.get('/api/formats', (req: Request, res: Response) => {
-  res.json(SUPPORTED_FORMATS);
 });
 
 app.get('/api/files', (req: Request, res: Response) => {
@@ -212,7 +206,7 @@ const convert = async (req: Request, res: Response) => {
     }
 
     const originalName = fixFilename(file.originalname);
-    const kind = inputKind(originalName);
+    const kind = fileKind(originalName);
     const outKind = formatKind(format);
     if (kind === null || outKind === undefined || !canConvert(kind, outKind)) {
       return res.status(400).json({ error: 'No se puede convertir un audio a vídeo' });
