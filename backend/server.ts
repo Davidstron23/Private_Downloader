@@ -6,6 +6,7 @@ import multer, { FileFilterCallback } from 'multer';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { AddressInfo } from 'net';
 
 import {
   downloadAudio,
@@ -91,8 +92,6 @@ const convertUpload = multer({
 function fixFilename(name: string): string {
   return Buffer.from(name, 'latin1').toString('utf8');
 }
-
-const PORT: number = parseInt(process.env.PORT || '3007', 10);
 
 // ---- HTTP Routes ----
 
@@ -283,6 +282,10 @@ app.post('/api/convert', convertUpload.single('file'), async (req: Request, res:
   }
 });
 
+// startServer monta aquí la página compilada: tiene que ir antes del manejador de errores, que va el último.
+const frontendRouter = express.Router();
+app.use(frontendRouter);
+
 // Errores de multer y de los filtros: JSON en vez de la traza HTML de Express.
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
@@ -419,28 +422,57 @@ io.on('connection', (socket: Socket) => {
 
 // ---- Start ----
 
-process.on('uncaughtException', (err) => {
-  console.error('Uncaught exception:', err.message);
-});
-
-process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled rejection:', reason);
-});
-
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
-fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
-const migrated = migrateRootFiles(DOWNLOADS_DIR);
-if (migrated > 0) {
-  console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
+interface StartOptions {
+  port: number;
+  frontendDir?: string;
 }
 
-server.listen(PORT, () => {
+function listen(port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+}
+
+export async function startServer({
+  port,
+  frontendDir,
+}: StartOptions): Promise<{ port: number; close: () => Promise<void> }> {
+  if (frontendDir) {
+    frontendRouter.use(express.static(frontendDir));
+  }
+
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Audio'), { recursive: true });
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
+  fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
+  const migrated = migrateRootFiles(DOWNLOADS_DIR);
+  if (migrated > 0) {
+    console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
+  }
+
+  try {
+    await listen(port);
+  } catch (err) {
+    // Solo con la página incluida: en desarrollo, Vite busca el backend en el puerto fijo.
+    if (!frontendDir || (err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
+    await listen(0);
+  }
+
+  const realPort = (server.address() as AddressInfo).port;
   console.log('');
   console.log('  ╔══════════════════════════════════════════════╗');
   console.log('  ║       🎵 Private Downloader - Backend        ║');
-  console.log(`  ║       Running on http://localhost:${PORT}    ║`);
+  console.log(`  ║       Running on http://localhost:${realPort}    ║`);
   console.log('  ╚══════════════════════════════════════════════╝');
   console.log('');
-});
+
+  return {
+    port: realPort,
+    close: () =>
+      new Promise((resolve, reject) => io.close((err) => (err ? reject(err) : resolve()))),
+  };
+}

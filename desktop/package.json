@@ -1,0 +1,16 @@
+{
+  "name": "private-downloader-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Electron window around the backend and the built frontend",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "esbuild main.ts --bundle --platform=node --external:electron --outfile=dist/main.js",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

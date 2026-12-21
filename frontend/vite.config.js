@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': 'http://localhost:3007',
-      // Socket.IO se conecta directamente, no necesita proxy
+      '/socket.io': { target: 'http://localhost:3007', ws: true },
     },
   },
 });

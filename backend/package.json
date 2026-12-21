@@ -2,10 +2,10 @@
   "name": "private-downloader-backend",
   "version": "1.0.0",
   "description": "API server that handles YouTube audio downloads",
-  "main": "server.ts",
+  "main": "index.ts",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
+    "dev": "tsx index.ts",
+    "start": "tsx index.ts",
     "test": "vitest run"
   },
   "dependencies": {

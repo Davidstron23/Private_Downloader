@@ -1,6 +1,7 @@
 packages:
   - backend
   - frontend
+  - desktop
 allowBuilds:
   esbuild: true
 # engine.io-client (via socket.io-client) still pins ws ~8.21, which has a DoS advisory
