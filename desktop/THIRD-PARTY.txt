@@ -6,7 +6,7 @@ yt-dlp (yt-dlp.exe y la carpeta / and the folder _internal)
   Las licencias de sus componentes, en / Component licenses in _internal/THIRD_PARTY_LICENSES.txt
   Código / Source: https://github.com/yt-dlp/yt-dlp
 
-FFmpeg (ffmpeg.exe, ffprobe.exe), compilado por / built by gyan.dev
+FFmpeg (ffmpeg.exe), compilado por / built by gyan.dev
   Licencia / License: GPLv3, en / in ffmpeg-LICENSE.txt
   Código / Source: la versión exacta está en / the exact version is in ffmpeg-README.txt
 

@@ -19,7 +19,7 @@ Sin anuncios, sin rastreo y sin ninguna web de por medio.
 
 ## Cómo empezar
 
-1. Baja el `.exe` de la [última versión](https://github.com/Davidstron23/Private_Downloader/releases/latest) (195 MB).
+1. Baja el `.exe` de la [última versión](https://github.com/Davidstron23/Private_Downloader/releases/latest) (164 MB).
 2. Ábrelo. No hay que instalar nada, porque yt-dlp y ffmpeg van dentro.
 3. Pega tus enlaces, elige el formato y pulsa **Descargar**.
 
@@ -43,13 +43,13 @@ Ocupa esto porque ya lleva dentro todo lo que necesita. Solo descargas el `.exe`
 
 | Qué                                    | Cuánto       |
 | -------------------------------------- | ------------ |
-| El `.exe` que descargas                | 195 MB       |
-| Espacio en disco, descomprimida        | 565 MB       |
+| El `.exe` que descargas                | 164 MB       |
+| Espacio en disco, descomprimida        | 460 MB       |
 | Memoria con la app abierta, sin usarla | unos 190 MB  |
 | Memoria al descargar                   | hasta 340 MB |
 | Memoria al convertir                   | hasta 590 MB |
 
-Medido en la versión 1.2.1, en el ordenador de desarrollo y sumando todos los procesos de la app. Las descargas eran de audio y las conversiones, de vídeos 1080p de un minuto. Con vídeos más grandes puede usar más memoria.
+Medido en la versión 1.2.2, en el ordenador de desarrollo y sumando todos los procesos de la app. Las descargas eran de audio y las conversiones, de vídeos 1080p de un minuto. Con vídeos más grandes puede usar más memoria.
 
 ## Cómo funciona
 

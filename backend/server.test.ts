@@ -215,7 +215,7 @@ describe('startServer', () => {
           fail.push(() => reject(new Error('fallo')));
         }),
     );
-    vi.mocked(probeMedia).mockRejectedValueOnce(new Error('sin ffprobe'));
+    vi.mocked(probeMedia).mockRejectedValueOnce(new Error('sin datos'));
     const started = await startServer({ port: 0 });
     close = started.close;
 

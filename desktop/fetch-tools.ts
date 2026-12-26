@@ -11,7 +11,8 @@ const FFMPEG = {
 };
 const TOOLS_DIR = path.resolve('tools');
 const DONE_FILE = path.resolve('dist', 'tools.txt');
-const VERSIONS = `${BUNDLED_YTDLP.sha256} ${FFMPEG.sha256}`;
+// Con la lista de .exe, una carpeta que aún tenga alguno de más se descarga de nuevo.
+const VERSIONS = `${BUNDLED_YTDLP.sha256} ${FFMPEG.sha256} ffmpeg.exe`;
 
 async function main() {
   if (
@@ -42,13 +43,10 @@ async function main() {
     TOOLS_DIR,
     '--strip-components=1',
     '*/bin/ffmpeg.exe',
-    '*/bin/ffprobe.exe',
     '*/LICENSE',
     '*/README.txt',
   ]);
-  for (const name of ['ffmpeg.exe', 'ffprobe.exe']) {
-    fs.renameSync(path.join(TOOLS_DIR, 'bin', name), path.join(TOOLS_DIR, name));
-  }
+  fs.renameSync(path.join(TOOLS_DIR, 'bin', 'ffmpeg.exe'), path.join(TOOLS_DIR, 'ffmpeg.exe'));
   fs.rmdirSync(path.join(TOOLS_DIR, 'bin'));
   fs.renameSync(path.join(TOOLS_DIR, 'LICENSE'), path.join(TOOLS_DIR, 'ffmpeg-LICENSE.txt'));
   fs.renameSync(path.join(TOOLS_DIR, 'README.txt'), path.join(TOOLS_DIR, 'ffmpeg-README.txt'));

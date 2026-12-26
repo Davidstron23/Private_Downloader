@@ -16,6 +16,7 @@ import {
   parseProgressTime,
   progressPercent,
   parseProbe,
+  probeMedia,
   convertFile,
   MissingAudioError,
   NO_INFO,
@@ -394,50 +395,116 @@ describe('buildConvertArgs (copia de flujos)', () => {
   });
 });
 
+// Salida de `ffmpeg -i` sin fichero de salida, con el sangrado real.
+function probeOutput(
+  streams: string[],
+  duration = '00:02:03.46',
+  { format = 'mov,mp4,m4a,3gp,3g2,mj2', file = 'x.mp4', metadata = [] as string[] } = {},
+): string {
+  return [
+    `Input #0, ${format}, from '${file}':`,
+    ...metadata,
+    `  Duration: ${duration}, start: 0.000000, bitrate: 540 kb/s`,
+    ...streams.map((stream, i) => `  Stream #0:${i}${stream}`),
+    'At least one output file must be specified',
+    '',
+  ].join('\n');
+}
+
 describe('parseProbe', () => {
-  it('lee duración, formato y flujos del JSON de ffprobe', () => {
-    const json = JSON.stringify({
-      streams: [
-        { codec_name: 'h264', codec_type: 'video', pix_fmt: 'yuv420p' },
-        { codec_name: 'aac', codec_type: 'audio' },
-      ],
-      format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', duration: '123.456000' },
-    });
-    expect(parseProbe(json)).toEqual({
-      duration: 123.456,
+  const video =
+    '[0x1](und): Video: h264 (High 4:4:4 Predictive) (avc1 / 0x31637661), yuv444p(tv, bt709, progressive), 1920x818 [SAR 1:1 DAR 960:409], 25 fps';
+  const mp3 = ': Audio: mp3 (mp3float) (U[0][0][0] / 0x0055), 44100 Hz, mono, fltp, 64 kb/s';
+
+  it('lee duración, formato y flujos de la salida de ffmpeg', () => {
+    const output = probeOutput([
+      video,
+      mp3,
+      ': Subtitle: subrip (srt) (default)',
+      ': Video: ansi, pal8, 640x400, 25 fps',
+    ]);
+    const expected = {
+      duration: 123.46,
       format: 'mov,mp4,m4a,3gp,3g2,mj2',
       streams: [
-        { type: 'video', codec: 'h264', pixFmt: 'yuv420p' },
-        { type: 'audio', codec: 'aac', pixFmt: null },
+        { type: 'video', codec: 'h264', pixFmt: 'yuv444p', width: 1920, height: 818 },
+        { type: 'audio', codec: 'mp3', pixFmt: null },
+        { type: 'subtitle', codec: 'subrip', pixFmt: null },
+        { type: 'video', codec: 'ansi', pixFmt: 'pal8', width: 640, height: 400 },
       ],
-    });
+    };
+    expect(parseProbe(output)).toEqual(expected);
+    expect(parseProbe(output.replace(/\n/g, '\r\n'))).toEqual(expected);
   });
 
   it('mantiene los flujos cuando la duración falta o es N/A', () => {
-    const streams = [{ codec_name: 'mp3', codec_type: 'audio' }];
-    const esperado = [{ type: 'audio', codec: 'mp3', pixFmt: null }];
-    for (const format of [{ format_name: 'mp3' }, { format_name: 'mp3', duration: 'N/A' }]) {
-      const info = parseProbe(JSON.stringify({ streams, format }));
+    const conNA = probeOutput([mp3], 'N/A', { format: 'mp3' });
+    const sinDuracion = conNA.replace(/^ {2}Duration.*\n/m, '');
+    for (const output of [conNA, sinDuracion]) {
+      const info = parseProbe(output);
       expect(info.duration).toBeNull();
-      expect(info.streams).toEqual(esperado);
+      expect(info.streams).toEqual([{ type: 'audio', codec: 'mp3', pixFmt: null }]);
     }
   });
 
   it('trata la duración cero como desconocida', () => {
-    expect(
-      parseProbe(JSON.stringify({ streams: [], format: { duration: '0' } })).duration,
-    ).toBeNull();
+    expect(parseProbe(probeOutput([], '00:00:00.00')).duration).toBeNull();
   });
 
   it('un flujo sin códec conocido sigue contando como flujo', () => {
-    const info = parseProbe(JSON.stringify({ streams: [{ codec_type: 'audio' }], format: {} }));
-    expect(info.streams).toEqual([{ type: 'audio', codec: '', pixFmt: null }]);
+    const info = parseProbe(
+      probeOutput([
+        ': Audio: none ([0][0][0][0] / 0x0000), 0 channels',
+        '[0x3](und): Video: none (xxxx / 0x78787878), none, 320x240',
+      ]),
+    );
+    expect(info.streams).toEqual([
+      { type: 'audio', codec: '', pixFmt: null },
+      { type: 'video', codec: '', pixFmt: null, width: 320, height: 240 },
+    ]);
+  });
+
+  it('no se deja engañar por los metadatos', () => {
+    const fake = 'Stream #0:9: Video: hevc, yuv420p, 2x2';
+    const info = parseProbe(
+      probeOutput([mp3], '00:00:02.00', {
+        metadata: [
+          '  Metadata:',
+          `    title           : ${fake}`,
+          '                    : Duration: 09:00:00.00, start: 0.000000',
+          `                    :   ${fake}`,
+          `    comment         : a\u2028  ${fake}\u2028  Duration: 09:00:00.00, x`,
+        ],
+      }),
+    );
+    expect(info.duration).toBe(2);
+    expect(info.streams).toEqual([{ type: 'audio', codec: 'mp3', pixFmt: null }]);
+  });
+
+  it('admite comas y comillas en la ruta', () => {
+    const file = "C:/ruta, con 'comas'/x.avi";
+    expect(parseProbe(probeOutput([], '00:00:01.00', { format: 'avi', file })).format).toBe('avi');
   });
 
   it('sin salida utilizable no hay duración ni flujos', () => {
-    for (const texto of ['', 'basura', '{"streams":', 'null', '[]', '42', '"hola"']) {
+    const fallo = 'x.mp4: Invalid data found when processing input\n  Stream #0:0: Audio: mp3';
+    for (const texto of ['', 'basura', fallo]) {
       expect(parseProbe(texto), texto).toEqual(NO_INFO);
     }
+  });
+});
+
+describe('probeMedia', () => {
+  it('lee stderr aunque ffmpeg acabe con error y no parte caracteres entre trozos', async () => {
+    const proc = Object.assign(new EventEmitter(), { stderr: new EventEmitter() });
+    vi.mocked(spawn).mockReturnValueOnce(proc as unknown as ReturnType<typeof spawn>);
+    const result = probeMedia('canción.mp4');
+    const output = Buffer.from(probeOutput([': Audio: aac'], '00:00:01.00', { format: 'ñ' }));
+    const cut = output.indexOf('ñ') + 1;
+    proc.stderr.emit('data', output.subarray(0, cut));
+    proc.stderr.emit('data', output.subarray(cut));
+    proc.emit('close', 1);
+    expect((await result).format).toBe('ñ');
   });
 });
 
@@ -463,9 +530,9 @@ describe('buildConvertArgs (medidas impares)', () => {
     }
   });
 
-  it('ffprobe aporta el ancho y el alto', () => {
-    const json = JSON.stringify({ streams: [{ codec_type: 'video', width: 321, height: 241 }] });
-    expect(parseProbe(json).streams[0]).toMatchObject({ width: 321, height: 241 });
+  it('ffmpeg aporta el ancho y el alto', () => {
+    const output = probeOutput([': Video: vp9, yuv420p, 321x241, 25 fps']);
+    expect(parseProbe(output).streams[0]).toMatchObject({ width: 321, height: 241 });
   });
 });
 
