@@ -1,9 +1,23 @@
 import { describe, it, expect, vi } from 'vitest';
+import { spawn } from 'child_process';
+import { EventEmitter } from 'events';
 import fs from 'fs';
+import { PassThrough } from 'stream';
 import os from 'os';
 import path from 'path';
-import { buildDownloadArgs, DOWNLOADS_DIR, ytdlpCommand, createYtdlpResolver } from './downloader';
+import {
+  buildDownloadArgs,
+  downloadAudio,
+  DOWNLOADS_DIR,
+  ytdlpCommand,
+  createYtdlpResolver,
+} from './downloader';
 import { isValidYouTubeUrl } from '../shared/youtube';
+
+vi.mock('child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('child_process')>()),
+  spawn: vi.fn(),
+}));
 
 describe('isValidYouTubeUrl', () => {
   it('acepta enlaces watch, youtu.be, shorts y music', () => {
@@ -109,10 +123,20 @@ describe('buildDownloadArgs', () => {
     }
   });
 
+  it('con los datos ya preparados pasa el JSON en vez del enlace', () => {
+    const args = buildDownloadArgs(url, 'mp4', 'datos.json');
+
+    expect(args[args.indexOf('--load-info-json') + 1]).toBe('datos.json');
+    expect(args).not.toContain(url);
+    expect(args.slice(0, -2)).toEqual(buildDownloadArgs(url, 'mp4').slice(0, -1));
+  });
+
   it('le pasa a yt-dlp el motor de JavaScript de la app', () => {
     for (const format of ['mp3', 'mp4']) {
       const args = buildDownloadArgs('https://youtu.be/dQw4w9WgXcQ', format);
       expect(args[args.indexOf('--js-runtimes') + 1], format).toBe(`node:${process.execPath}`);
+      // Sin esto yt-dlp usaría deno si lo encuentra
+      expect(args[args.indexOf('--js-runtimes') - 1], format).toBe('--no-js-runtimes');
     }
   });
 });
@@ -203,5 +227,86 @@ describe('DOWNLOADS_DIR', () => {
       vi.unstubAllEnvs();
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+function fakeProcess() {
+  return Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
+}
+
+// La prueba de "--version" sale bien sola; las descargas las cierra cada test.
+function mockYtdlp() {
+  const downloads: ReturnType<typeof fakeProcess>[] = [];
+  const argsList: string[][] = [];
+  vi.mocked(spawn).mockImplementation(((_command: string, args: string[]) => {
+    const child = fakeProcess();
+    if (args[0] === '--version') setImmediate(() => child.emit('close', 0));
+    else {
+      downloads.push(child);
+      argsList.push(args);
+    }
+    return child;
+  }) as unknown as typeof spawn);
+  return { downloads, argsList };
+}
+
+async function exit(child: ReturnType<typeof fakeProcess>, output: string, code: number) {
+  child.stdout.end(output);
+  await new Promise(setImmediate);
+  child.emit('close', code);
+}
+
+describe('downloadAudio', () => {
+  const url = 'https://youtu.be/jNQXAC9IVRw';
+
+  it('da el título y la duración antes del progreso, aunque la línea llegue partida', async () => {
+    const { downloads } = mockYtdlp();
+    const events: unknown[] = [];
+
+    const result = downloadAudio(
+      url,
+      'mp3',
+      (progress) => events.push(progress.phase),
+      undefined,
+      (info) => events.push(info),
+    );
+    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    downloads[0].stdout.write('pd-info:{"title": "Canci\\u00f3n [Merger]", "dur');
+    await exit(
+      downloads[0],
+      'ation": 19}\r\n[download]  50.0% of    1.00MiB at    2.00MiB/s ETA 00:01\r\n',
+      1,
+    );
+
+    await expect(result).rejects.toThrow('Error al descargar');
+    expect(events).toEqual([{ title: 'Canción [Merger]', duration: 19 }, 'downloading', 'error']);
+  });
+
+  it('si los datos preparados fallan, repite con el enlace sin avisar del error', async () => {
+    const { downloads, argsList } = mockYtdlp();
+    const phases: string[] = [];
+
+    const result = downloadAudio(
+      url,
+      'mp3',
+      (progress) => phases.push(progress.phase),
+      undefined,
+      undefined,
+      'datos.json',
+    );
+    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    await exit(downloads[0], '', 1);
+    await vi.waitFor(() => expect(downloads).toHaveLength(2));
+
+    expect(argsList[0]).toContain('datos.json');
+    expect(argsList[1]).toContain(url);
+    expect(phases).toEqual([]);
+
+    await exit(downloads[1], '', 1);
+    await expect(result).rejects.toThrow('Error al descargar');
+    expect(phases).toEqual(['error']);
   });
 });

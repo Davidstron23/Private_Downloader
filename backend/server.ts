@@ -7,14 +7,9 @@ import fs from 'fs';
 import os from 'os';
 import { AddressInfo } from 'net';
 
-import {
-  downloadAudio,
-  getVideoInfo,
-  checkDependencies,
-  DOWNLOADS_DIR,
-  DownloadProgress,
-} from './downloader';
+import { downloadAudio, checkDependencies, DOWNLOADS_DIR, DownloadProgress } from './downloader';
 import { CancelledError } from './cancel';
+import { createPreparer, INFO_DIR } from './prepare';
 import { isValidYouTubeUrl } from '../shared/youtube';
 import { fileKind } from '../shared/formats';
 import {
@@ -326,6 +321,7 @@ io.on('connection', (socket: Socket) => {
   console.log(`Client connected: ${socket.id}`);
 
   let controller: AbortController | null = null;
+  const preparer = createPreparer();
 
   const startDownload = async (data: DownloadStartData) => {
     const { urls, format = 'mp3' } = data;
@@ -354,6 +350,8 @@ io.on('connection', (socket: Socket) => {
       return;
     }
 
+    preparer.hold(validUrls);
+
     socket.emit('queue:status', {
       total: validUrls.length,
       completed: 0,
@@ -375,25 +373,7 @@ io.on('connection', (socket: Socket) => {
       });
 
       try {
-        try {
-          console.log('Getting video info...');
-          const info = await getVideoInfo(url, ac.signal);
-          console.log(`Got info: ${info.title}`);
-          socket.emit('download:info', {
-            url,
-            title: info.title,
-            duration: info.duration,
-          });
-        } catch (infoErr) {
-          console.log('⚠️ Video info failed, continuing...', infoErr);
-          // Metadata failed, continue anyway
-        }
-
-        if (ac.signal.aborted) {
-          emitCancelled(i);
-          break;
-        }
-
+        const infoFile = await preparer.take(url, ac.signal);
         const result = await downloadAudio(
           url,
           format,
@@ -401,6 +381,11 @@ io.on('connection', (socket: Socket) => {
             socket.emit('download:progress', { url, ...progress });
           },
           ac.signal,
+          ({ title, duration }) => {
+            console.log(`Got info: ${title}`);
+            socket.emit('download:info', { url, title, duration });
+          },
+          infoFile,
         );
 
         socket.emit('download:complete', {
@@ -422,12 +407,19 @@ io.on('connection', (socket: Socket) => {
       }
     }
 
+    // Solo la última cola suelta lo retenido
+    if (controller === ac) preparer.hold([]);
+
     if (!ac.signal.aborted) {
       socket.emit('queue:done', { total: validUrls.length });
     }
   };
 
   socket.on('download:start', tracked(startDownload));
+
+  socket.on('download:prepare', (data?: { urls?: unknown }) => preparer.update(data?.urls));
+
+  const closePreparer = tracked(() => preparer.close());
 
   socket.on('download:cancel', () => {
     controller?.abort();
@@ -436,6 +428,7 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('disconnect', () => {
     controller?.abort();
+    void closePreparer();
     console.log(`Client disconnected: ${socket.id}`);
   });
 });
@@ -469,6 +462,8 @@ export async function startServer({
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
+  // Restos de una sesión que no llegó a cerrarse bien
+  fs.rmSync(INFO_DIR, { recursive: true, force: true });
   const migrated = migrateRootFiles(DOWNLOADS_DIR);
   if (migrated > 0) {
     console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);

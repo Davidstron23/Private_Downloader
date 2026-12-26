@@ -9,8 +9,13 @@ import path from 'path';
 vi.mock('./downloader', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./downloader')>()),
   DOWNLOADS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'descargas-')),
-  getVideoInfo: vi.fn(async () => ({ title: 'Prueba' })),
   downloadAudio: vi.fn(),
+}));
+
+// El arranque vacía INFO_DIR: que no sea la carpeta que usan las pruebas de prepare.ts.
+vi.mock('./prepare', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./prepare')>()),
+  INFO_DIR: path.join(os.tmpdir(), 'descargas-info-test'),
 }));
 
 vi.mock('./converter', async (importOriginal) => ({
@@ -121,6 +126,30 @@ describe('startServer', () => {
         expect(await statusOf(port, urlPath, { origin }), `${urlPath} ${origin}`).toBe(200);
       }
     }
+  });
+
+  it('manda el título y la duración en cuanto la descarga los conoce', async () => {
+    vi.mocked(downloadAudio).mockImplementation(async (_u, _f, _onProgress, _signal, onInfo) => {
+      onInfo?.({ title: 'Prueba', duration: 19 });
+      return { filename: 'Prueba.mp3', path: 'Audio/Prueba.mp3', filepath: '', title: 'Prueba' };
+    });
+    const started = await startServer({ port: 0 });
+    close = started.close;
+    const messages: string[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${started.port}/socket.io/?EIO=4&transport=websocket`);
+    ws.onopen = () => ws.send('40');
+    ws.onmessage = ({ data }) => {
+      messages.push(String(data));
+      if (String(data).startsWith('40')) {
+        ws.send('42["download:start",{"urls":["https://youtu.be/jNQXAC9IVRw"]}]');
+      }
+    };
+
+    await vi.waitFor(() =>
+      expect(messages).toContain(
+        '42["download:info",{"url":"https://youtu.be/jNQXAC9IVRw","title":"Prueba","duration":19}]',
+      ),
+    );
   });
 
   it('al cerrar, espera a que se cancele la descarga en curso', async () => {
