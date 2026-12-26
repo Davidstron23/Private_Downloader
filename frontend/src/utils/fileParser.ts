@@ -1,7 +1,11 @@
 import { isValidYouTubeUrl } from '../../../shared/youtube';
 
-const YOUTUBE_URL_REGEX =
-  /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|music\.youtube\.com\/watch\?v=)[\w-]+(?:&[\w-]+=[\w-]+)*/g;
+// Aparta del enlace lo que una celda trae pegado: paréntesis, comillas, "Vídeo:" o el punto final
+function separateLinks(cell: string): string {
+  return cell
+    .replace(/[()<>[\]{}"'«»“”‘’;|–—]|(?=https?:\/\/)/g, ' ')
+    .replace(/[.:!?]+(?=[\s,]|$)/g, ' ');
+}
 
 export function parseFileForUrls(file: File): Promise<string[]> {
   return new Promise((resolve, reject) => {
@@ -26,10 +30,7 @@ export function parseFileForUrls(file: File): Promise<string[]> {
         for (const row of rows) {
           for (const cell of row) {
             if (typeof cell === 'string') {
-              const matches = cell.match(YOUTUBE_URL_REGEX);
-              if (matches) {
-                urls.push(...matches);
-              }
+              urls.push(...classifyLinks(separateLinks(cell)).valid);
             }
           }
         }
@@ -66,8 +67,4 @@ export function classifyLinks(text: string): { valid: string[]; invalid: string[
     tokens.filter((t) => !isValidYouTubeUrl(t)).forEach((t) => invalid.push(t));
   }
   return { valid: [...valid], invalid };
-}
-
-export function parseTextForUrls(text: string): string[] {
-  return classifyLinks(text).valid;
 }

@@ -1,22 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { classifyLinks, parseFileForUrls, parseTextForUrls } from './fileParser';
+import { classifyLinks, parseFileForUrls } from './fileParser';
 
 const LINK_A = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 const LINK_B = 'https://youtu.be/9bZkp7q19f0';
 const LINK_C = 'https://www.youtube.com/shorts/abc123XYZ_-';
-
-describe('parseTextForUrls', () => {
-  it('extrae los enlaces de un texto separados por saltos de línea, comas o espacios', () => {
-    const text = `${LINK_A}\n${LINK_B},${LINK_C}`;
-    expect(parseTextForUrls(text)).toEqual([LINK_A, LINK_B, LINK_C]);
-  });
-
-  it('descarta duplicados y lo que no es de YouTube al leer un texto', () => {
-    const text = `${LINK_A} https://vimeo.com/123456 hola ${LINK_A}`;
-    expect(parseTextForUrls(text)).toEqual([LINK_A]);
-  });
-});
 
 describe('classifyLinks', () => {
   it('separa los enlaces válidos de las líneas no reconocidas', () => {
@@ -46,13 +34,17 @@ ${LINK_A}
   });
 
   it('acepta varios enlaces en una línea separados por comas o espacios', () => {
-    expect(classifyLinks(`${LINK_A}, ${LINK_B}`)).toEqual({ valid: [LINK_A, LINK_B], invalid: [] });
+    expect(classifyLinks(`${LINK_A}, ${LINK_B},${LINK_C}`)).toEqual({
+      valid: [LINK_A, LINK_B, LINK_C],
+      invalid: [],
+    });
   });
 
-  it('cuadra siempre con parseTextForUrls en los válidos', () => {
-    const text = `${LINK_A} https://vimeo.com/1 ${LINK_C}
-basura`;
-    expect(classifyLinks(text).valid).toEqual(parseTextForUrls(text));
+  it('en una línea mezclada quita duplicados y aparta lo que no es de YouTube', () => {
+    expect(classifyLinks(`${LINK_A} https://vimeo.com/123456 hola ${LINK_A}`)).toEqual({
+      valid: [LINK_A],
+      invalid: ['https://vimeo.com/123456', 'hola'],
+    });
   });
 });
 
@@ -67,5 +59,18 @@ describe('parseFileForUrls', () => {
     const file = new File([csv], 'lista.csv', { type: 'text/csv' });
 
     expect(await parseFileForUrls(file)).toEqual([LINK_A, LINK_B]);
+  });
+
+  it('encuentra el enlace dentro de una frase, con la misma regla que al pegar', async () => {
+    const mobile = 'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ';
+    const csv = [
+      `"Escucha ${mobile}, es buena"`,
+      `"La segunda (${LINK_B}). La tercera:${LINK_C}"`,
+      'youtu.be/jNQXAC9IVRw.',
+      'https://myoutube.com/watch?v=abc',
+    ].join('\n');
+    const file = new File([csv], 'lista.csv', { type: 'text/csv' });
+
+    expect(await parseFileForUrls(file)).toEqual([mobile, LINK_B, LINK_C, 'youtu.be/jNQXAC9IVRw']);
   });
 });

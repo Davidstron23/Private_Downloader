@@ -176,6 +176,8 @@ export async function writeInfoJson(url: string, file: string, signal: AbortSign
 
 // Marca la línea con el título y la duración que yt-dlp imprime justo antes de bajar.
 const INFO_PREFIX = 'pd-info:';
+// Y la de la ruta del fichero final, que imprime al terminar
+const FILE_PREFIX = 'pd-file:';
 
 export function buildDownloadArgs(
   url: string,
@@ -198,6 +200,8 @@ export function buildDownloadArgs(
     '--progress',
     '--print',
     `before_dl:${INFO_PREFIX}%(.{title,duration})j`,
+    '--print',
+    `after_move:${FILE_PREFIX}%(filepath)s`,
     '-o',
     outputTemplate,
     // Con los datos ya guardados no se pasa el enlace: se descargaría dos veces
@@ -236,7 +240,7 @@ export async function downloadAudio(
   onInfo: (info: VideoInfo) => void = () => {},
   infoFile: string | null = null,
 ): Promise<DownloadResult> {
-  const kind = downloadKind(format);
+  downloadKind(format);
 
   if (signal?.aborted) throw new CancelledError();
 
@@ -248,7 +252,7 @@ export async function downloadAudio(
     const args: string[] = buildDownloadArgs(url, format, infoFile);
 
     const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, YTDLP_SPAWN_OPTIONS);
-    let lastFilename = '';
+    let finalPath = '';
     let stderr = '';
     // Rutas que yt-dlp está escribiendo, para borrarlas si se cancela
     const written: string[] = [];
@@ -270,9 +274,13 @@ export async function downloadAudio(
         // El título no se mira más: podría parecer una de las líneas de abajo
         return;
       }
+      if (line.startsWith(FILE_PREFIX)) {
+        finalPath = line.slice(FILE_PREFIX.length);
+        return;
+      }
 
       const progressMatch = line.match(
-        /\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/,
+        /\[download\]\s+([\d.]+)%\s+of\s+~?\s*([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/,
       );
 
       if (progressMatch) {
@@ -290,21 +298,10 @@ export async function downloadAudio(
       }
 
       const mergeMatch = line.match(/\[Merger\] Merging formats into "(.+)"/);
-      if (mergeMatch) {
-        lastFilename = mergeMatch[1].trim();
-        written.push(lastFilename);
-      }
+      if (mergeMatch) written.push(mergeMatch[1].trim());
 
       const destMatch = line.match(/Destination:\s+(.+)/);
-      if (destMatch) {
-        lastFilename = destMatch[1].trim();
-        written.push(lastFilename);
-      }
-
-      const alreadyMatch = line.match(/\[download\]\s+(.+)\s+has already been downloaded/);
-      if (alreadyMatch) {
-        lastFilename = alreadyMatch[1].trim();
-      }
+      if (destMatch) written.push(destMatch[1].trim());
     });
 
     ytdlp.stderr.on('data', (data: Buffer) => {
@@ -348,30 +345,8 @@ export async function downloadAudio(
         return;
       }
 
-      const kindFolder: string = kindDir(kind);
-      let filepath: string = lastFilename;
-      const expectedExt: string = format === 'ogg' ? '.ogg' : `.${format}`;
-
-      if (!filepath || !fs.existsSync(filepath)) {
-        const files = fs
-          .readdirSync(kindFolder)
-          .filter((f: string) => {
-            const ext = path.extname(f).toLowerCase();
-            if (format === 'ogg') return ext === '.ogg' || ext === '.vorbis';
-            return ext === expectedExt;
-          })
-          .map((f: string) => ({
-            name: f,
-            path: path.join(kindFolder, f),
-            mtime: fs.statSync(path.join(kindFolder, f)).mtime,
-          }))
-          .sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
-
-        if (files.length > 0) {
-          filepath = files[0].path;
-        }
-      }
-
+      // Solo vale la ruta que da yt-dlp: buscar en la carpeta podría coger otro fichero del usuario
+      let filepath: string = finalPath;
       if (!filepath || !fs.existsSync(filepath)) {
         reject(new Error('No se encontró el fichero tras la descarga'));
         return;
