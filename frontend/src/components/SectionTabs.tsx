@@ -1,5 +1,7 @@
 import { KeyboardEvent, ReactNode } from 'react';
-import { DownloadSimple, Swap, VinylRecord } from '@phosphor-icons/react';
+import { DownloadSimpleIcon as DownloadSimple } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { SwapIcon as Swap } from '@phosphor-icons/react/dist/csr/Swap';
+import { VinylRecordIcon as VinylRecord } from '@phosphor-icons/react/dist/csr/VinylRecord';
 import { SECTIONS, Section, nextSection } from '../sections';
 
 interface SectionTabsProps {

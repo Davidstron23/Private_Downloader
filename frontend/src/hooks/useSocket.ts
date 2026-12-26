@@ -122,6 +122,9 @@ export function useSocket(): UseSocketReturn {
       console.log('❌ Disconnected from server');
       setIsConnected(false);
       setServerStatus(null);
+      // El servidor cancela la cola al desconectar y ya no puede avisar
+      setDownloads((prev) => markCancelled(prev));
+      setQueueStatus(null);
     });
 
     socket.on('download:info', ({ url, title, duration }: DownloadInfoEvent) => {

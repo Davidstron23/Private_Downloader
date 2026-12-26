@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { DownloadSimple, FileArrowUp, FilmStrip, Waveform, X } from '@phosphor-icons/react';
+import { DownloadSimpleIcon as DownloadSimple } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { FileArrowUpIcon as FileArrowUp } from '@phosphor-icons/react/dist/csr/FileArrowUp';
+import { FilmStripIcon as FilmStrip } from '@phosphor-icons/react/dist/csr/FilmStrip';
+import { WaveformIcon as Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
+import { XIcon as X } from '@phosphor-icons/react/dist/csr/X';
 import {
   CONVERTIBLE_EXTENSIONS,
   FORMATS,

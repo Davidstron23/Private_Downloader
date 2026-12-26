@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { DownloadSimple, FilmStrip, Waveform } from '@phosphor-icons/react';
+import { DownloadSimpleIcon as DownloadSimple } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { FilmStripIcon as FilmStrip } from '@phosphor-icons/react/dist/csr/FilmStrip';
+import { WaveformIcon as Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
 import { DownloadItem } from '../hooks/useSocket';
 import { FormatKind, fileKind, kindOf } from '../formats';
 import { formatPercent, shouldAnimateBar } from '../ui';

@@ -1,13 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import {
-  ArrowsDownUp,
-  DownloadSimple,
-  FilmStrip,
-  MagnifyingGlass,
-  Trash,
-  Waveform,
-  X,
-} from '@phosphor-icons/react';
+import { ArrowsDownUpIcon as ArrowsDownUp } from '@phosphor-icons/react/dist/csr/ArrowsDownUp';
+import { DownloadSimpleIcon as DownloadSimple } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { FilmStripIcon as FilmStrip } from '@phosphor-icons/react/dist/csr/FilmStrip';
+import { MagnifyingGlassIcon as MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { TrashIcon as Trash } from '@phosphor-icons/react/dist/csr/Trash';
+import { WaveformIcon as Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
+import { XIcon as X } from '@phosphor-icons/react/dist/csr/X';
 import {
   availableFormats,
   filterLibrary,

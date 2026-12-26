@@ -12,14 +12,6 @@ export function downloadDisabledReason(state: {
   return null;
 }
 
-export function convertDisabledReason(state: {
-  hasFile: boolean;
-  converting: boolean;
-}): string | null {
-  if (state.converting || state.hasFile) return null;
-  return 'Elige un fichero para convertir';
-}
-
 // Entero + espacio duro + "%", igual en todas las barras
 export function formatPercent(percent: number): string {
   return `${Math.round(percent)}\u00a0%`;
@@ -27,16 +19,6 @@ export function formatPercent(percent: number): string {
 
 export function bulkDeleteMessage(count: number): string {
   return count === 1 ? 'Se borró 1 fichero' : `Se borraron ${count} ficheros`;
-}
-
-export function selectAllLabel(count: number, totalPages: number): string {
-  const base = `Seleccionar los ${count} resultados`;
-  return totalPages > 1 ? `${base} (todas las páginas)` : base;
-}
-
-// Variante corta de selectAllLabel para pantallas estrechas
-export function selectAllShortLabel(count: number): string {
-  return `Seleccionar todo (${count})`;
 }
 
 export function selectedCountLabel(count: number): string {

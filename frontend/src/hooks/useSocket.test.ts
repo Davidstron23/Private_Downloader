@@ -62,3 +62,36 @@ it('download:prepare solo se emite con conexión y cuando la lista cambia', () =
   act(() => root.unmount());
   vi.unstubAllGlobals();
 });
+
+it('al caerse el socket, lo que estaba en curso queda cancelado y la cola limpia', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const root = createRoot(document.createElement('div'));
+  let hook!: ReturnType<typeof useSocket>;
+  const Probe = () => {
+    hook = useSocket();
+    return null;
+  };
+
+  act(() => root.render(createElement(Probe)));
+  const socket = vi.mocked(io).mock.results.at(-1)!.value as Socket;
+  vi.spyOn(socket, 'emit').mockImplementation(() => socket);
+  const receive = (event: string, data?: unknown) =>
+    act(() => socket.listeners(event).forEach((listener) => listener(data)));
+
+  act(() => hook.startDownload(['a', 'b', 'c', 'd']));
+  receive('queue:status', { total: 4, completed: 2, current: 3 });
+  receive('download:complete', { url: 'a', filename: 'a.mp3', path: 'a.mp3', title: 'A' });
+  receive('download:error', { url: 'b', error: 'falló' });
+  receive('download:progress', { url: 'c', phase: 'downloading', percent: 40 });
+  receive('disconnect');
+
+  expect([...hook.downloads.values()].map((d) => d.phase)).toEqual([
+    'complete',
+    'error',
+    'cancelled',
+    'cancelled',
+  ]);
+  expect(hook.queueStatus).toBeNull();
+  act(() => root.unmount());
+  vi.unstubAllGlobals();
+});
