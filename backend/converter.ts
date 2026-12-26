@@ -119,7 +119,7 @@ export interface MediaInfo {
   streams: StreamInfo[];
 }
 
-// Sin datos de ffprobe: todo se recodifica, salvo en mkv, que copia igual.
+// Sin datos del fichero: todo se recodifica, salvo en mkv, que copia igual.
 export const NO_INFO: MediaInfo = { duration: null, format: null, streams: [] };
 
 // ffmpeg elige un solo flujo de cada tipo por su cuenta: solo se copia si todos los de ese tipo encajan.
@@ -201,55 +201,43 @@ export function progressPercent(seconds: number, duration: number | null): numbe
   return Math.min(100, Math.max(0, Math.round((seconds / duration) * 100)));
 }
 
-// JSON de ffprobe: duración, contenedor y códec de cada flujo. Cualquier otra cosa equivale a no tener datos.
-export function parseProbe(stdout: string): MediaInfo {
-  let data: { format?: Record<string, unknown>; streams?: unknown };
-  try {
-    data = JSON.parse(stdout);
-  } catch {
-    return NO_INFO;
-  }
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) return NO_INFO;
-  const duration = Number(data.format?.duration);
-  const streams = Array.isArray(data.streams) ? data.streams : [];
-  return {
-    duration: Number.isFinite(duration) && duration > 0 ? duration : null,
-    format: typeof data.format?.format_name === 'string' ? data.format.format_name : null,
-    streams: streams
-      .filter((s) => typeof s === 'object' && s !== null)
-      .map((s) => ({
-        type: typeof s.codec_type === 'string' ? s.codec_type : '',
-        // un códec que ffprobe no reconoce no trae nombre, pero el flujo sigue existiendo
-        codec: typeof s.codec_name === 'string' ? s.codec_name : '',
-        pixFmt: typeof s.pix_fmt === 'string' ? s.pix_fmt : null,
-        width: typeof s.width === 'number' ? s.width : undefined,
-        height: typeof s.height === 'number' ? s.height : undefined,
-      })),
-  };
+// Salida de `ffmpeg -i`: solo cuentan las líneas con su sangrado exacto, los metadatos van más adentro.
+export function parseProbe(stderr: string): MediaInfo {
+  // sin la bandera m: con ella ^ también casaría tras un U+2028 escrito en los metadatos
+  const lines = stderr.split(/\r?\n/);
+  const find = (re: RegExp) => lines.map((line) => re.exec(line)).find((match) => match !== null);
+  const format = find(/^Input #0, (\S+), from '/)?.[1];
+  if (!format) return NO_INFO;
+  const time = find(/^ {2}Duration: (\d+):(\d+):(\d+\.\d+),/);
+  const duration = time ? Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3]) : 0;
+  const streams = lines.flatMap((line): StreamInfo[] => {
+    const stream =
+      /^ {2}Stream #0:\d+.*?: (Video|Audio|Subtitle|Data|Attachment|Unknown): (.*)/.exec(line);
+    if (!stream) return [];
+    const type = stream[1].toLowerCase();
+    // sin los paréntesis (perfil, etiqueta, color) quedan códec, píxel y medidas separados por comas
+    const [head, ...parts] = stream[2].replace(/\([^()]*\)/g, '').split(', ');
+    const name = head.trim().split(' ')[0];
+    const codec = name === 'none' ? '' : name;
+    if (type !== 'video') return [{ type, codec, pixFmt: null }];
+    const pixFmt = /^[a-z]\w*$/.test(parts[0] ?? '') && parts[0] !== 'none' ? parts[0] : null;
+    const size = parts.map((part) => /^(\d+)x(\d+)\b/.exec(part)).find((match) => match !== null);
+    return [
+      { type, codec, pixFmt, width: size && Number(size[1]), height: size && Number(size[2]) },
+    ];
+  });
+  return { duration: duration > 0 ? duration : null, format, streams };
 }
 
-// Nunca rechaza: sin datos de ffprobe se convierte igual.
+// Nunca rechaza: sin datos se convierte igual. Sin salida, ffmpeg acaba siempre con error.
 export function probeMedia(input: string): Promise<MediaInfo> {
   return new Promise((resolve) => {
-    const proc = spawn(
-      'ffprobe',
-      [
-        '-v',
-        'error',
-        '-show_entries',
-        'format=duration,format_name:stream=codec_type,codec_name,pix_fmt,width,height',
-        '-of',
-        'json',
-        input,
-      ],
-      { windowsHide: true },
-    );
-    let stdout = '';
-    proc.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString();
-    });
+    const proc = spawn('ffmpeg', ['-hide_banner', '-nostdin', '-i', input], { windowsHide: true });
+    // se decodifica al final para no partir un carácter entre dos trozos
+    const chunks: Buffer[] = [];
+    proc.stderr.on('data', (chunk: Buffer) => chunks.push(chunk));
     proc.on('error', () => resolve(NO_INFO));
-    proc.on('close', (code) => resolve(code === 0 ? parseProbe(stdout) : NO_INFO));
+    proc.on('close', () => resolve(parseProbe(Buffer.concat(chunks).toString())));
   });
 }
 

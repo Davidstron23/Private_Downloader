@@ -48,3 +48,17 @@ Same computer, median of 3 runs, old and new package measured back to back. Time
 | Size once unpacked            | 547 MB             | 564 MB          |
 
 A copy downloaded by the daily update now takes 40 MB instead of 23 MB.
+
+### ffmpeg without ffprobe (2026-12-26)
+
+`ffprobe.exe` was 106 MB and only read the duration, container and streams of a file before converting it. The app now takes them from the output of `ffmpeg -i`.
+
+| Measure            | With ffprobe | Without it |
+| ------------------ | ------------ | ---------- |
+| Size of the `.exe` | 195 MB       | 164 MB     |
+| Size once unpacked | 564 MB       | 459 MB     |
+
+- Both ways gave the same data for 77 test files.
+- That output is text for people, not a stable format. Compare it again when changing the ffmpeg version.
+- yt-dlp works without ffprobe in all the formats of the app, but it updates itself: a future version could need it.
+- The "shared" builds of ffmpeg were tried first. They took between 19 MB less and 24 MB more on disk, and the `.exe` did not get smaller.
