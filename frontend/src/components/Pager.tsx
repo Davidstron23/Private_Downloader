@@ -8,7 +8,6 @@ interface PagerProps {
   onPage: (page: number) => void;
 }
 
-// Paginador en pastilla: anterior / siguiente y ventana de números con elipsis
 export default function Pager({ page, totalPages, onPage }: PagerProps) {
   const go = (target: number): void => {
     if (target >= 1 && target <= totalPages && target !== page) onPage(target);

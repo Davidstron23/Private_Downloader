@@ -85,12 +85,10 @@ export function formatKind(format: string): FormatKind | undefined {
   return FORMATS.find((f) => f.value === format)?.kind;
 }
 
-// De un vídeo se puede extraer el audio, pero un audio no se convierte en vídeo.
 export function canConvert(input: FormatKind, output: FormatKind): boolean {
   return !(input === 'audio' && output === 'video');
 }
 
-// Subcarpeta de descargas según el tipo del formato de salida.
 export function outputSubdir(format: string): string {
   return formatKind(format) === 'audio' ? 'Converted/Audio' : 'Converted/Video';
 }
@@ -121,7 +119,7 @@ export interface MediaInfo {
   streams: StreamInfo[];
 }
 
-// Sin datos de ffprobe: no se copia nada y todo se recodifica.
+// Sin datos de ffprobe: todo se recodifica, salvo en mkv, que copia igual.
 export const NO_INFO: MediaInfo = { duration: null, format: null, streams: [] };
 
 // ffmpeg elige un solo flujo de cada tipo por su cuenta: solo se copia si todos los de ese tipo encajan.
@@ -230,7 +228,7 @@ export function parseProbe(stdout: string): MediaInfo {
   };
 }
 
-// Nunca rechaza: si ffprobe falla, no hay duración ni flujos y se recodifica todo.
+// Nunca rechaza: sin datos de ffprobe se convierte igual.
 export function probeMedia(input: string): Promise<MediaInfo> {
   return new Promise((resolve) => {
     const proc = spawn(
@@ -267,7 +265,7 @@ export async function convertFile(
 ): Promise<void> {
   const software = buildConvertArgs(input, output, format, info);
   const hardware = buildConvertArgs(input, output, format, info, true);
-  // Si la salida ya existía no se reintenta: borrarla destruiría un fichero ajeno.
+  // Si la salida ya existe no se prueba la tarjeta: con -n el reintento fallaría igual.
   if (!hardware.includes('h264_nvenc') || fs.existsSync(output)) {
     return runFfmpeg(software, output, onProgress, signal);
   }

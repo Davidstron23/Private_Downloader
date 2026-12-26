@@ -13,7 +13,6 @@ interface SegmentedProps<T extends string> {
   ariaLabel: string;
 }
 
-// Segmentado deslizante genérico (radiogroup con flechas y pieza que se desliza)
 export default function Segmented<T extends string>({
   value,
   onChange,

@@ -66,10 +66,7 @@
   }
 }
 
-/* ==========================================================================
-   TOKENS del rediseño (#74): un solo acento, fondo liso, sin degradados.
-   :root = tema claro, .dark = tema oscuro (clase en <html>)
-   ========================================================================== */
+/* Tokens: un solo acento y fondo liso, sin degradados. .dark va como clase en <html> */
 :root {
   --bg: #f5f1e8;
   --card: #fffdf8;
@@ -184,7 +181,6 @@
     background: var(--accent);
   }
 
-  /* SMOOTH SCROLL */
   html {
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
@@ -200,9 +196,8 @@
       box-shadow 650ms ease;
   }
 
-  /* Cambio de tema con View Transitions: fundido de toda la página (650 ms, como el fade de colores).
-     El interruptor y la torre salen de la foto y quedan vivos: si no, su animación se vería
-     duplicada (foto vieja quieta + página nueva moviéndose) mientras dura el fundido. */
+  /* Con View Transitions, el interruptor y la torre salen de la foto y quedan vivos:
+     si no, su animación se vería duplicada mientras dura el fundido */
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 650ms;
@@ -258,9 +253,7 @@
   }
 }
 
-/* ==========================================================================
-   COMPONENTES REUTILIZABLES
-   ========================================================================== */
+/* Componentes reutilizables */
 @layer components {
   /* Tarjeta de contenido */
   .card-surface {
@@ -1103,7 +1096,7 @@
 }
 
 @layer components {
-  /* DIÁLOGO DE CONFIRMACIÓN: entrada y salida suaves con <dialog> nativo */
+  /* Diálogo de confirmación: entrada y salida suaves con <dialog> nativo */
   dialog {
     opacity: 0;
     transform: scale(0.96);

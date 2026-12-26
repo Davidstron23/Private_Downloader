@@ -8,6 +8,16 @@ export interface LibraryFilters {
   format: string;
 }
 
+export interface FileItem {
+  filename: string;
+  path: string;
+  format: string;
+  size: number;
+  sizeFormatted: string;
+  createdAt: string;
+  kind: 'audio' | 'video';
+}
+
 interface Filterable {
   filename: string;
   kind: 'audio' | 'video';

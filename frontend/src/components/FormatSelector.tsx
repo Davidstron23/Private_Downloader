@@ -8,7 +8,6 @@ interface FormatSelectorProps {
   onChange: (format: string) => void;
 }
 
-// Interruptor Audio/Vídeo + lista de formatos de salida
 export default function FormatSelector({ format, onChange }: FormatSelectorProps) {
   const activeKind = kindOf(format);
 
