@@ -39,6 +39,8 @@ Your files are saved in the `Private Downloader` folder, inside your Music folde
 
 ## Size and memory
 
+It takes up this much because everything it needs is already inside. You only download the `.exe`, and you don't have to install anything else on your PC.
+
 | What                           | How much     |
 | ------------------------------ | ------------ |
 | The `.exe` you download        | 195 MB       |

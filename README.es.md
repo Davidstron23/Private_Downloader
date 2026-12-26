@@ -39,6 +39,8 @@ Los archivos se guardan en la carpeta `Private Downloader`, dentro de tu carpeta
 
 ## Cuánto ocupa
 
+Ocupa esto porque ya lleva dentro todo lo que necesita. Solo descargas el `.exe` y no tienes que instalar nada más en tu PC.
+
 | Qué                                    | Cuánto       |
 | -------------------------------------- | ------------ |
 | El `.exe` que descargas                | 195 MB       |
