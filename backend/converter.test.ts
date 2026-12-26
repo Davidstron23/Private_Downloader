@@ -84,7 +84,7 @@ describe('buildConvertArgs (códecs)', () => {
     const esperado: Record<string, string[]> = {
       ogg: ['-c:a', 'libvorbis', '-q:a', '6'],
       opus: ['-c:a', 'libopus', '-b:a', '192k'],
-      m4a: ['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '256k'],
+      m4a: ['-c:a', 'aac', '-b:a', '256k'],
       flac: ['-c:a', 'flac'],
       wav: ['-c:a', 'pcm_s16le'],
     };
