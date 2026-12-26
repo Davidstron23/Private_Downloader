@@ -12,10 +12,10 @@ vi.mock('./downloader', async (importOriginal) => ({
   downloadAudio: vi.fn(),
 }));
 
-// El arranque vacía INFO_DIR: que no sea la carpeta que usan las pruebas de prepare.ts.
+// El arranque vacía TEMP_DIR: que no sea la de una app abierta ni la de las pruebas de prepare.ts.
 vi.mock('./prepare', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./prepare')>()),
-  INFO_DIR: path.join(os.tmpdir(), 'descargas-info-test'),
+  TEMP_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'descargas-temp-')),
 }));
 
 vi.mock('./converter', async (importOriginal) => ({
@@ -27,7 +27,7 @@ vi.mock('./converter', async (importOriginal) => ({
 import { CancelledError } from './cancel';
 import { convertFile, probeMedia } from './converter';
 import { DOWNLOADS_DIR, downloadAudio } from './downloader';
-import { INFO_DIR } from './prepare';
+import { TEMP_DIR } from './prepare';
 import { startServer } from './server';
 
 // fetch no deja cambiar la cabecera Host.
@@ -70,6 +70,7 @@ describe('startServer', () => {
     close = undefined;
     fs.rmSync(frontendDir, { recursive: true, force: true });
     fs.rmSync(DOWNLOADS_DIR, { recursive: true, force: true });
+    fs.rmSync(TEMP_DIR, { recursive: true, force: true });
   });
 
   it('sirve la página compilada en la raíz', async () => {
@@ -254,20 +255,50 @@ describe('startServer', () => {
     ]);
   });
 
-  it('arranca aunque no pueda borrar los temporales', async () => {
+  const leaveTemp = (...names: string[]) => {
+    for (const name of names) {
+      fs.mkdirSync(path.dirname(path.join(TEMP_DIR, name)), { recursive: true });
+      fs.writeFileSync(path.join(TEMP_DIR, name), 'x');
+    }
+  };
+
+  it('al arrancar vacía los temporales, aunque Windows retenga alguno', async () => {
+    leaveTemp('retenido', 'subida', 'info/datos.json');
     const rmSync = fs.rmSync;
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
-      if (target === INFO_DIR) throw new Error('EBUSY');
+      if (String(target).endsWith('retenido')) throw new Error('EBUSY');
       rmSync(target, options);
     });
     try {
       const started = await startServer({ port: 0 });
       close = started.close;
 
-      expect((await fetch(`http://127.0.0.1:${started.port}/api/files`)).status).toBe(200);
+      expect(fs.readdirSync(TEMP_DIR)).toEqual(['retenido']);
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  it('si no llega a arrancar, no toca los temporales', async () => {
+    leaveTemp('subida');
+    const other = http.createServer();
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+    try {
+      await expect(startServer({ port: (other.address() as AddressInfo).port })).rejects.toThrow();
+
+      expect(fs.readdirSync(TEMP_DIR)).toEqual(['subida']);
+    } finally {
+      other.close();
+    }
+  });
+
+  it('el borrado solo se hace por POST y health no manda textos', async () => {
+    const started = await startServer({ port: 0 });
+    close = started.close;
+    const url = `http://127.0.0.1:${started.port}/api`;
+
+    expect((await fetch(`${url}/files?path=Audio/a.mp3`, { method: 'DELETE' })).status).toBe(404);
+    expect(await (await fetch(`${url}/health`)).json()).not.toHaveProperty('message');
   });
 });

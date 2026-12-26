@@ -2,6 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import { uniqueFilename } from './filename';
 import { FORMATS } from '../shared/formats';
+import { formatBytes } from '../shared/size';
 
 export interface FileInfo {
   filename: string;
@@ -15,15 +16,6 @@ export interface FileInfo {
 }
 
 export const LIBRARY_EXTENSIONS = FORMATS.map((f) => `.${f.value}`);
-
-export function formatBytes(bytes: number): string {
-  if (!(bytes > 0)) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
-  const value = parseFloat((bytes / Math.pow(k, i)).toFixed(2));
-  return `${String(value).replace('.', ',')} ${sizes[i]}`;
-}
 
 const KIND_FOLDERS: {
   folder: string;
