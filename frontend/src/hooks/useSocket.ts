@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { markCancelled } from '../queue';
+import { invalidateLibrary } from '../libraryCache';
 
 // ---- Types ----
 
@@ -72,6 +73,7 @@ export interface UseSocketReturn {
   queueDone: boolean;
   serverStatus: ServerStatus | null;
   startDownload: (urls: string[], format?: string) => void;
+  prepareDownload: (urls: string[]) => void;
   cancelDownload: () => void;
   clearDownloads: () => void;
 }
@@ -86,6 +88,8 @@ export function useSocket(): UseSocketReturn {
   const [queueDone, setQueueDone] = useState<boolean>(false);
 
   const socketRef = useRef<Socket | null>(null);
+  // Lista que el servidor ya conoce en esta conexión ('' = ninguna)
+  const preparedRef = useRef<string>('');
 
   useEffect(() => {
     const socket: Socket = io({
@@ -94,8 +98,13 @@ export function useSocket(): UseSocketReturn {
 
     socketRef.current = socket;
 
+    // Cualquier aviso del servidor puede significar ficheros nuevos o borrados
+    socket.onAny(invalidateLibrary);
+
     socket.on('connect', () => {
+      invalidateLibrary();
       console.log('✅ Connected to server');
+      preparedRef.current = '';
       setIsConnected(true);
       fetch('/api/health')
         .then((res) => res.json())
@@ -113,6 +122,9 @@ export function useSocket(): UseSocketReturn {
       console.log('❌ Disconnected from server');
       setIsConnected(false);
       setServerStatus(null);
+      // El servidor cancela la cola al desconectar y ya no puede avisar
+      setDownloads((prev) => markCancelled(prev));
+      setQueueStatus(null);
     });
 
     socket.on('download:info', ({ url, title, duration }: DownloadInfoEvent) => {
@@ -208,7 +220,18 @@ export function useSocket(): UseSocketReturn {
     });
     setDownloads(initial);
 
+    preparedRef.current = urls.join('\n');
     socketRef.current.emit('download:start', { urls, format });
+  }, []);
+
+  // Adelanta trabajo en el servidor antes de pulsar Descargar; no espera respuesta.
+  const prepareDownload = useCallback((urls: string[]) => {
+    const socket = socketRef.current;
+    const key = urls.join('\n');
+    // Sin conexión, socket.io encolaría el evento y llegaría tarde
+    if (!socket?.connected || key === preparedRef.current) return;
+    preparedRef.current = key;
+    socket.emit('download:prepare', { urls });
   }, []);
 
   const cancelDownload = useCallback(() => {
@@ -229,6 +252,7 @@ export function useSocket(): UseSocketReturn {
     queueDone,
     serverStatus,
     startDownload,
+    prepareDownload,
     cancelDownload,
     clearDownloads,
   };

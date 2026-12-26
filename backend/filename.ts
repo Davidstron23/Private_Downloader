@@ -31,9 +31,14 @@ export function stripYoutubeId(basename: string): string {
 }
 
 // Devuelve un nombre de fichero libre en `dir`: "base.ext", "base (2).ext", "base (3).ext"...
-export function uniqueFilename(dir: string, base: string, ext: string): string {
+export function uniqueFilename(
+  dir: string,
+  base: string,
+  ext: string,
+  isTaken: (name: string) => boolean = () => false,
+): string {
   let candidate = `${base}${ext}`;
-  for (let n = 2; fs.existsSync(path.join(dir, candidate)); n++) {
+  for (let n = 2; fs.existsSync(path.join(dir, candidate)) || isTaken(candidate); n++) {
     candidate = `${base} (${n})${ext}`;
   }
   return candidate;

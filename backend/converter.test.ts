@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { spawn } from 'child_process';
+import { EventEmitter } from 'events';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -14,10 +16,15 @@ import {
   parseProgressTime,
   progressPercent,
   parseProbe,
+  convertFile,
+  MissingAudioError,
   NO_INFO,
   type MediaInfo,
   type StreamInfo,
 } from './converter';
+import { CancelledError } from './cancel';
+
+vi.mock('child_process', () => ({ spawn: vi.fn() }));
 
 describe('canConvert', () => {
   it('permite audio a audio, vídeo a vídeo y vídeo a audio, pero no audio a vídeo', () => {
@@ -432,5 +439,196 @@ describe('parseProbe', () => {
     for (const texto of ['', 'basura', '{"streams":', 'null', '[]', '42', '"hola"']) {
       expect(parseProbe(texto), texto).toEqual(NO_INFO);
     }
+  });
+});
+
+describe('buildConvertArgs (medidas impares)', () => {
+  const sized = (width: number, height: number): MediaInfo =>
+    infoOf([{ type: 'video', codec: 'vp9', pixFmt: 'yuv420p', width, height }, opus]);
+  const crop = 'crop=trunc(iw/2)*2:trunc(ih/2)*2';
+
+  it('mp4 recorta a par al recodificar, también con la tarjeta o sin saber las medidas', () => {
+    for (const info of [sized(321, 240), sized(320, 241), NO_INFO]) {
+      for (const nvenc of [false, true]) {
+        const args = buildConvertArgs('in', 'out.mp4', 'mp4', info, nvenc);
+        expect(optionValue(args, '-vf')).toBe(crop);
+      }
+    }
+  });
+
+  it('no filtra con medidas pares, al copiar el vídeo ni fuera de mp4', () => {
+    expect(buildConvertArgs('in', 'out.mp4', 'mp4', sized(320, 240))).not.toContain('-vf');
+    expect(buildConvertArgs('in', 'out.mp4', 'mp4', infoOf([h264, aac]))).not.toContain('-vf');
+    for (const format of ['webm', 'mkv', 'mp3']) {
+      expect(buildConvertArgs('in', 'out', format, sized(321, 241))).not.toContain('-vf');
+    }
+  });
+
+  it('ffprobe aporta el ancho y el alto', () => {
+    const json = JSON.stringify({ streams: [{ codec_type: 'video', width: 321, height: 241 }] });
+    expect(parseProbe(json).streams[0]).toMatchObject({ width: 321, height: 241 });
+  });
+});
+
+describe('buildConvertArgs (NVENC)', () => {
+  const vp9: StreamInfo = { type: 'video', codec: 'vp9', pixFmt: 'yuv420p' };
+
+  it('mp4 que recodifica vídeo de 8 bits usa la tarjeta', () => {
+    const args = buildConvertArgs('in.webm', 'out.mp4', 'mp4', infoOf([vp9, opus]), true);
+    expect(optionValue(args, '-c:v')).toBe('h264_nvenc');
+    expect(optionValue(args, '-cq')).toBe('25');
+    expect(optionValue(args, '-b:v')).toBe('0');
+    expect(optionValue(args, '-pix_fmt')).toBe('yuv420p');
+    expect(args).toContain('+faststart');
+    expect(args).not.toContain('libx264');
+  });
+
+  it('no la usa para copiar, con otros formatos de píxel, sin datos ni fuera de mp4', () => {
+    const video = (pixFmt: string) => infoOf([{ type: 'video', codec: 'hevc', pixFmt }, aac]);
+    for (const info of [infoOf([h264, aac]), video('yuv420p10le'), video('yuv444p'), NO_INFO]) {
+      expect(buildConvertArgs('in', 'out.mp4', 'mp4', info, true)).not.toContain('h264_nvenc');
+    }
+    for (const format of ['webm', 'mkv', 'mp3']) {
+      const args = buildConvertArgs('in', 'out', format, video('yuv420p'), true);
+      expect(args, format).not.toContain('h264_nvenc');
+    }
+  });
+});
+
+interface FakeFfmpeg extends EventEmitter {
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+  kill: () => void;
+}
+
+describe('convertFile (NVENC con vuelta a x264)', () => {
+  const info = infoOf([{ type: 'video', codec: 'vp9', pixFmt: 'yuv420p' }, opus]);
+  // Qué hace cada ejecución de ffmpeg, en orden; la salida parcial ya está escrita.
+  let runs: ((proc: FakeFfmpeg) => void)[];
+  let encoders: (string | undefined)[];
+  let dir: string;
+  let output: string;
+
+  const progress = (proc: FakeFfmpeg, seconds: number) =>
+    proc.stdout.emit('data', Buffer.from(`out_time_us=${seconds * 1e6}\n`));
+  const succeed = (proc: FakeFfmpeg) => proc.emit('close', 0);
+  const fail = (proc: FakeFfmpeg) => proc.emit('close', 1);
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvenc-'));
+    output = path.join(dir, 'out.mp4');
+    runs = [];
+    encoders = [];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(spawn).mockImplementation(((_command: string, args: string[]) => {
+      const proc = Object.assign(new EventEmitter(), {
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+        kill: () => void setImmediate(() => proc.emit('close', null)),
+      });
+      // con -n, ffmpeg no puede escribir si el intento anterior dejó su fichero
+      expect(fs.existsSync(output) && encoders.length > 0).toBe(false);
+      encoders.push(optionValue(args, '-c:v'));
+      const run = runs.shift()!;
+      setImmediate(() => {
+        fs.writeFileSync(output, 'parcial');
+        run(proc);
+      });
+      return proc;
+    }) as unknown as typeof spawn);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('si la tarjeta funciona no toca x264', async () => {
+    runs = [succeed];
+    await convertFile('in.webm', output, 'mp4', info);
+    expect(encoders).toEqual(['h264_nvenc']);
+  });
+
+  it('si falla borra lo que dejó, reintenta con x264 y no recuerda el fallo', async () => {
+    runs = [fail, succeed, succeed];
+    await convertFile('in.webm', output, 'mp4', info);
+    fs.rmSync(output);
+    await convertFile('in.webm', output, 'mp4', info);
+    expect(encoders).toEqual(['h264_nvenc', 'libx264', 'h264_nvenc']);
+  });
+
+  it('si x264 también falla devuelve el error sin más intentos', async () => {
+    runs = [fail, fail];
+    await expect(convertFile('in.webm', output, 'mp4', info)).rejects.toThrow(
+      'No se pudo convertir el fichero',
+    );
+    expect(encoders).toEqual(['h264_nvenc', 'libx264']);
+  });
+
+  it('el progreso del reintento no retrocede', async () => {
+    runs = [
+      (proc) => {
+        progress(proc, 5);
+        fail(proc);
+      },
+      (proc) => {
+        progress(proc, 2);
+        progress(proc, 6);
+        succeed(proc);
+      },
+    ];
+    const seen: number[] = [];
+    await convertFile('in.webm', output, 'mp4', info, (s) => seen.push(s));
+    expect(seen).toEqual([5, 6]);
+  });
+
+  it.each([
+    ['la tarjeta', 0],
+    ['el reintento', 1],
+  ])('cancelar durante %s no lanza otro intento y borra la salida', async (_nombre, fallos) => {
+    const ac = new AbortController();
+    runs = [...Array(fallos).fill(fail), () => ac.abort()];
+    await expect(
+      convertFile('in.webm', output, 'mp4', info, undefined, ac.signal),
+    ).rejects.toBeInstanceOf(CancelledError);
+    expect(encoders).toHaveLength(fallos + 1);
+    expect(fs.existsSync(output)).toBe(false);
+  });
+
+  it('un fichero sin pistas no se reintenta', async () => {
+    runs = [
+      (proc) => {
+        proc.stderr.emit('data', Buffer.from('Output file does not contain any stream'));
+        fail(proc);
+      },
+    ];
+    await expect(convertFile('in.webm', output, 'mp4', info)).rejects.toBeInstanceOf(
+      MissingAudioError,
+    );
+    expect(encoders).toHaveLength(1);
+  });
+
+  it('una conversión fallida no deja la salida a medias', async () => {
+    runs = [fail];
+    await expect(convertFile('in.webm', output, 'webm', info)).rejects.toThrow();
+    expect(fs.existsSync(output)).toBe(false);
+  });
+
+  it('cancelar tampoco borra una salida que ya existía', async () => {
+    fs.writeFileSync(output, 'de antes');
+    const ac = new AbortController();
+    runs = [() => ac.abort()];
+    await expect(
+      convertFile('in.webm', output, 'mp4', info, undefined, ac.signal),
+    ).rejects.toBeInstanceOf(CancelledError);
+    expect(fs.existsSync(output)).toBe(true);
+  });
+
+  it('si la salida ya existía ni prueba la tarjeta ni la borra', async () => {
+    fs.writeFileSync(output, 'de antes');
+    runs = [fail];
+    await expect(convertFile('in.webm', output, 'mp4', info)).rejects.toThrow();
+    expect(encoders).toEqual(['libx264']);
+    expect(fs.existsSync(output)).toBe(true);
   });
 });

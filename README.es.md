@@ -84,6 +84,7 @@ Después abre <http://localhost:5173>. En este modo, los archivos se guardan en 
 | `pnpm test`      | Ejecuta los tests                                   |
 | `pnpm lint`      | Revisa el código con ESLint                         |
 | `pnpm typecheck` | Comprueba los tipos                                 |
+| `pnpm check`     | Formato, lint, tipos y tests a la vez               |
 | `pnpm format`    | Formatea el código con Prettier                     |
 | `pnpm build`     | Genera el frontend para producción                  |
 | `pnpm desktop`   | Compila y abre la app de escritorio                 |
@@ -94,7 +95,7 @@ Después abre <http://localhost:5173>. En este modo, los archivos se guardan en 
 
 - La interfaz usa el puerto 5173 y el backend el 3007.
 - Si yt-dlp no está en el `PATH`, indica su ruta en la variable de entorno `YTDLP_PATH`.
-- La app de escritorio descomprime unos 550 MB en `%LOCALAPPDATA%\Private Downloader`. Si dejas de usarla, puedes borrar esa carpeta.
+- La app de escritorio descomprime unos 565 MB en `%LOCALAPPDATA%\Private Downloader`. Si dejas de usarla, puedes borrar esa carpeta.
 - Un enlace a una lista de reproducción descarga solo ese vídeo.
 - Los cambios llegan a `main` con pull requests. Después de clonar, ejecuta `git config core.hooksPath .githooks` para bloquear los push directos.
 

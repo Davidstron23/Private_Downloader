@@ -1,5 +1,6 @@
 import { FocusEvent, KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CaretDown, Check } from '@phosphor-icons/react';
+import { CaretDownIcon as CaretDown } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CheckIcon as Check } from '@phosphor-icons/react/dist/csr/Check';
 import { nextIndex, optionId } from '../listbox';
 
 export interface ListboxOption {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, MouseEvent, SyntheticEvent } from 'react';
-import { Trash } from '@phosphor-icons/react';
+import { TrashIcon as Trash } from '@phosphor-icons/react/dist/csr/Trash';
 
 interface ConfirmDialogProps {
   open: boolean;

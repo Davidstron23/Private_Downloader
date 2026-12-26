@@ -1,5 +1,6 @@
 import { KeyboardEvent, useRef } from 'react';
-import { FilmStrip, Waveform } from '@phosphor-icons/react';
+import { FilmStripIcon as FilmStrip } from '@phosphor-icons/react/dist/csr/FilmStrip';
+import { WaveformIcon as Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
 import { FormatKind } from '../formats';
 import { nextIndex } from '../listbox';
 

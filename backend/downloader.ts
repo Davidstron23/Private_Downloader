@@ -1,6 +1,7 @@
 import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import readline from 'readline';
 import { cleanTitle, stripYoutubeId, uniqueFilename } from './filename';
 import { CancelledError, killTree, partialFiles } from './cancel';
 import { formatKind } from './converter';
@@ -11,9 +12,6 @@ import type { FormatKind } from '../shared/formats';
 export interface VideoInfo {
   title: string;
   duration: number;
-  thumbnail: string;
-  uploader: string;
-  id: string;
 }
 
 export interface DownloadProgress {
@@ -75,7 +73,9 @@ export function ytdlpCommand(env: NodeJS.ProcessEnv = process.env): string {
 
 // YouTube exige ejecutar JavaScript. El propio Node hace de motor y, en la app, lo hace Electron,
 // que con ELECTRON_RUN_AS_NODE se comporta como Node: así no hay que instalar otro programa.
-const JS_RUNTIME_ARGS = ['--js-runtimes', `node:${process.execPath}`];
+// --no-js-runtimes descarta deno, que yt-dlp prefiere si está instalado: todos los equipos usan el
+// mismo motor, y en las pruebas fue más rápido.
+const JS_RUNTIME_ARGS = ['--no-js-runtimes', '--js-runtimes', `node:${process.execPath}`];
 const YTDLP_SPAWN_OPTIONS = {
   windowsHide: true,
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
@@ -137,66 +137,51 @@ const YTDLP_MISSING_MESSAGE =
 
 // ---- Video info ----
 
-export async function getVideoInfo(url: string, signal?: AbortSignal): Promise<VideoInfo> {
+// Guarda en `file` los datos del vídeo, para descargarlo luego sin volver a consultarlos.
+export async function writeInfoJson(url: string, file: string, signal: AbortSignal): Promise<void> {
   const command = await resolveYtdlpCommand();
   if (!command) throw new Error(YTDLP_MISSING_MESSAGE);
-  if (signal?.aborted) throw new CancelledError();
-  return new Promise((resolve, reject) => {
-    const args: string[] = [
+  // Con límite de tiempo: la descarga puede quedarse esperando a esto
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
+  const json = await new Promise<string>((resolve, reject) => {
+    // Ya cancelado, el aviso de abajo no llegaría y el proceso quedaría suelto
+    limit.throwIfAborted();
+    const args = [
       ...JS_RUNTIME_ARGS,
-      '--dump-json',
-      '--no-download',
+      '--dump-single-json',
       '--no-warnings',
+      '--encoding',
+      'utf-8',
       '--no-playlist',
       url.trim(),
     ];
-
-    const process: ChildProcessWithoutNullStreams = spawn(command, args, YTDLP_SPAWN_OPTIONS);
-
-    let stdout = '';
-    let stderr = '';
-
-    const timeout = setTimeout(() => {
-      killTree(process);
-      reject(new Error('Se agotó el tiempo al obtener la información del vídeo (15 s)'));
-    }, 15000);
-
-    const onAbort = (): void => killTree(process);
-    signal?.addEventListener('abort', onAbort, { once: true });
-
-    process.stdout.on('data', (data: Buffer) => {
-      stdout += data.toString();
-    });
-    process.stderr.on('data', (data: Buffer) => {
-      stderr += data.toString();
-    });
-
-    process.on('close', (code: number | null) => {
-      clearTimeout(timeout);
-      signal?.removeEventListener('abort', onAbort);
-      if (code !== 0) {
-        reject(new Error(`No se pudo obtener la información del vídeo: ${stderr}`));
-        return;
-      }
-      try {
-        const info = JSON.parse(stdout);
-        resolve({
-          title: info.title,
-          duration: info.duration,
-          thumbnail: info.thumbnail,
-          uploader: info.uploader,
-          id: info.id,
-        });
-      } catch {
-        reject(new Error('No se pudo leer la información del vídeo'));
-      }
+    const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, YTDLP_SPAWN_OPTIONS);
+    const onAbort = (): void => killTree(ytdlp);
+    limit.addEventListener('abort', onAbort, { once: true });
+    const chunks: Buffer[] = [];
+    ytdlp.stdout.on('data', (data: Buffer) => chunks.push(data));
+    ytdlp.stderr.resume();
+    ytdlp.on('error', reject);
+    ytdlp.on('close', (code: number | null) => {
+      limit.removeEventListener('abort', onAbort);
+      if (code === 0 && !limit.aborted) resolve(Buffer.concat(chunks).toString());
+      else reject(new Error('No se pudo preparar el enlace'));
     });
   });
+  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+  await fs.promises.writeFile(file, json);
 }
 
 // ---- Download arguments ----
 
-export function buildDownloadArgs(url: string, format: string): string[] {
+// Marca la línea con el título y la duración que yt-dlp imprime justo antes de bajar.
+const INFO_PREFIX = 'pd-info:';
+
+export function buildDownloadArgs(
+  url: string,
+  format: string,
+  infoFile: string | null = null,
+): string[] {
   const kind = downloadKind(format);
   const outputTemplate: string = path.join(kindDir(kind), '%(title)s [%(id)s].%(ext)s');
 
@@ -207,9 +192,16 @@ export function buildDownloadArgs(url: string, format: string): string[] {
     '--encoding',
     'utf-8',
     '--no-playlist',
+    // --print deja a yt-dlp mudo y sin descargar: las tres primeras opciones lo deshacen
+    '--no-simulate',
+    '--no-quiet',
+    '--progress',
+    '--print',
+    `before_dl:${INFO_PREFIX}%(.{title,duration})j`,
     '-o',
     outputTemplate,
-    url.trim(),
+    // Con los datos ya guardados no se pasa el enlace: se descargaría dos veces
+    ...(infoFile ? ['--load-info-json', infoFile] : [url.trim()]),
   ];
 
   if (kind === 'video') {
@@ -241,6 +233,8 @@ export async function downloadAudio(
   format: string = 'mp3',
   onProgress: (progress: DownloadProgress) => void = () => {},
   signal?: AbortSignal,
+  onInfo: (info: VideoInfo) => void = () => {},
+  infoFile: string | null = null,
 ): Promise<DownloadResult> {
   const kind = downloadKind(format);
 
@@ -251,7 +245,7 @@ export async function downloadAudio(
   if (signal?.aborted) throw new CancelledError();
 
   return new Promise((resolve, reject) => {
-    const args: string[] = buildDownloadArgs(url, format);
+    const args: string[] = buildDownloadArgs(url, format, infoFile);
 
     const ytdlp: ChildProcessWithoutNullStreams = spawn(command, args, YTDLP_SPAWN_OPTIONS);
     let lastFilename = '';
@@ -265,44 +259,51 @@ export async function downloadAudio(
     };
     signal?.addEventListener('abort', onAbort, { once: true });
 
-    ytdlp.stdout.on('data', (data: Buffer) => {
-      const lines: string[] = data.toString().split('\n');
-
-      for (const line of lines) {
-        const progressMatch = line.match(
-          /\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/,
-        );
-
-        if (progressMatch) {
-          onProgress({
-            phase: 'downloading',
-            percent: parseFloat(progressMatch[1]),
-            size: progressMatch[2],
-            speed: progressMatch[3],
-            eta: progressMatch[4],
-          });
+    // Por líneas enteras: un trozo de stdout puede cortar una por la mitad
+    readline.createInterface({ input: ytdlp.stdout }).on('line', (line: string) => {
+      if (line.startsWith(INFO_PREFIX)) {
+        try {
+          onInfo(JSON.parse(line.slice(INFO_PREFIX.length)));
+        } catch {
+          // Sin título se descarga igual
         }
+        // El título no se mira más: podría parecer una de las líneas de abajo
+        return;
+      }
 
-        if (line.includes('[ExtractAudio]') || line.includes('[Merger]')) {
-          onProgress({ phase: 'converting', percent: 99 });
-        }
+      const progressMatch = line.match(
+        /\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+([\d:]+)/,
+      );
 
-        const mergeMatch = line.match(/\[Merger\] Merging formats into "(.+)"/);
-        if (mergeMatch) {
-          lastFilename = mergeMatch[1].trim();
-          written.push(lastFilename);
-        }
+      if (progressMatch) {
+        onProgress({
+          phase: 'downloading',
+          percent: parseFloat(progressMatch[1]),
+          size: progressMatch[2],
+          speed: progressMatch[3],
+          eta: progressMatch[4],
+        });
+      }
 
-        const destMatch = line.match(/Destination:\s+(.+)/);
-        if (destMatch) {
-          lastFilename = destMatch[1].trim();
-          written.push(lastFilename);
-        }
+      if (line.includes('[ExtractAudio]') || line.includes('[Merger]')) {
+        onProgress({ phase: 'converting', percent: 99 });
+      }
 
-        const alreadyMatch = line.match(/\[download\]\s+(.+)\s+has already been downloaded/);
-        if (alreadyMatch) {
-          lastFilename = alreadyMatch[1].trim();
-        }
+      const mergeMatch = line.match(/\[Merger\] Merging formats into "(.+)"/);
+      if (mergeMatch) {
+        lastFilename = mergeMatch[1].trim();
+        written.push(lastFilename);
+      }
+
+      const destMatch = line.match(/Destination:\s+(.+)/);
+      if (destMatch) {
+        lastFilename = destMatch[1].trim();
+        written.push(lastFilename);
+      }
+
+      const alreadyMatch = line.match(/\[download\]\s+(.+)\s+has already been downloaded/);
+      if (alreadyMatch) {
+        lastFilename = alreadyMatch[1].trim();
       }
     });
 
@@ -310,7 +311,7 @@ export async function downloadAudio(
       stderr += data.toString();
     });
 
-    ytdlp.on('close', (code: number | null) => {
+    const onClose = (code: number | null): void => {
       signal?.removeEventListener('abort', onAbort);
       // Con el proceso ya cerrado (Windows bloquea los ficheros abiertos) se borran los restos
       if (aborted) {
@@ -329,6 +330,16 @@ export async function downloadAudio(
           }
         }
         reject(new CancelledError());
+        return;
+      }
+      // Datos preparados caducados o rotos: se repite por el camino normal sin avisar
+      if (code !== 0 && infoFile) {
+        try {
+          fs.rmSync(infoFile, { force: true });
+        } catch {
+          // best effort
+        }
+        resolve(downloadAudio(url, format, onProgress, signal, onInfo));
         return;
       }
       if (code !== 0) {
@@ -374,14 +385,28 @@ export async function downloadAudio(
         const dir: string = path.dirname(filepath);
         const newName: string = uniqueFilename(dir, title, ext);
         const newPath: string = path.join(dir, newName);
-        fs.renameSync(filepath, newPath);
-        filepath = newPath;
+        try {
+          fs.renameSync(filepath, newPath);
+          filepath = newPath;
+        } catch (err) {
+          // La descarga ya es válida: el antivirus puede retener el fichero un momento
+          console.error('No se pudo renombrar la descarga:', err);
+        }
       }
 
       const filename: string = path.basename(filepath);
       const relPath: string = path.relative(DOWNLOADS_DIR, filepath).split(path.sep).join('/');
       onProgress({ phase: 'complete', percent: 100, filename, path: relPath });
       resolve({ filename, path: relPath, filepath, title });
+    };
+
+    ytdlp.on('close', (code: number | null) => {
+      // Una excepción dentro de un evento no rechaza la promesa sola y la cola se quedaría colgada
+      try {
+        onClose(code);
+      } catch (err) {
+        reject(err);
+      }
     });
 
     ytdlp.on('error', (err: NodeJS.ErrnoException) => {

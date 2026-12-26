@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { DownloadSimple, FileArrowUp, FilmStrip, Waveform, X } from '@phosphor-icons/react';
+import { DownloadSimpleIcon as DownloadSimple } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { FileArrowUpIcon as FileArrowUp } from '@phosphor-icons/react/dist/csr/FileArrowUp';
+import { FilmStripIcon as FilmStrip } from '@phosphor-icons/react/dist/csr/FilmStrip';
+import { WaveformIcon as Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
+import { XIcon as X } from '@phosphor-icons/react/dist/csr/X';
 import {
   CONVERTIBLE_EXTENSIONS,
   FORMATS,
@@ -17,6 +21,7 @@ import {
   totalProgress,
 } from '../convert';
 import { ConvertEvent, parseNdjson } from '../ndjson';
+import { invalidateLibrary } from '../libraryCache';
 import ActionButton from './ActionButton';
 import Listbox from './Listbox';
 
@@ -103,6 +108,8 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
     const finish = (message: string | null, done?: ConvertResult): void => {
       if (finished) return;
       finished = true;
+      // También con error: el servidor borra la salida a medias, que pudo llegar a listarse
+      invalidateLibrary();
       if (done) {
         setProgress(100);
         setResult(done);
@@ -170,6 +177,7 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
       if (cancelledRef.current) {
         // Cancelada por el usuario: vuelve a reposo sin error y conserva el fichero
         finished = true;
+        invalidateLibrary();
         setProgress(0);
         setPercent(null);
         setPhase('idle');

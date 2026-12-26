@@ -9,8 +9,13 @@ import path from 'path';
 vi.mock('./downloader', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./downloader')>()),
   DOWNLOADS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'descargas-')),
-  getVideoInfo: vi.fn(async () => ({ title: 'Prueba' })),
   downloadAudio: vi.fn(),
+}));
+
+// El arranque vacía INFO_DIR: que no sea la carpeta que usan las pruebas de prepare.ts.
+vi.mock('./prepare', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./prepare')>()),
+  INFO_DIR: path.join(os.tmpdir(), 'descargas-info-test'),
 }));
 
 vi.mock('./converter', async (importOriginal) => ({
@@ -20,8 +25,9 @@ vi.mock('./converter', async (importOriginal) => ({
 }));
 
 import { CancelledError } from './cancel';
-import { convertFile } from './converter';
+import { convertFile, probeMedia } from './converter';
 import { DOWNLOADS_DIR, downloadAudio } from './downloader';
+import { INFO_DIR } from './prepare';
 import { startServer } from './server';
 
 // fetch no deja cambiar la cabecera Host.
@@ -123,6 +129,30 @@ describe('startServer', () => {
     }
   });
 
+  it('manda el título y la duración en cuanto la descarga los conoce', async () => {
+    vi.mocked(downloadAudio).mockImplementation(async (_u, _f, _onProgress, _signal, onInfo) => {
+      onInfo?.({ title: 'Prueba', duration: 19 });
+      return { filename: 'Prueba.mp3', path: 'Audio/Prueba.mp3', filepath: '', title: 'Prueba' };
+    });
+    const started = await startServer({ port: 0 });
+    close = started.close;
+    const messages: string[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${started.port}/socket.io/?EIO=4&transport=websocket`);
+    ws.onopen = () => ws.send('40');
+    ws.onmessage = ({ data }) => {
+      messages.push(String(data));
+      if (String(data).startsWith('40')) {
+        ws.send('42["download:start",{"urls":["https://youtu.be/jNQXAC9IVRw"]}]');
+      }
+    };
+
+    await vi.waitFor(() =>
+      expect(messages).toContain(
+        '42["download:info",{"url":"https://youtu.be/jNQXAC9IVRw","title":"Prueba","duration":19}]',
+      ),
+    );
+  });
+
   it('al cerrar, espera a que se cancele la descarga en curso', async () => {
     const { job, run } = slowJob();
     vi.mocked(downloadAudio).mockImplementation((_url, _format, _onProgress, signal) =>
@@ -161,5 +191,83 @@ describe('startServer', () => {
 
     expect(job.cleaned).toBe(true);
     await request;
+  });
+
+  const postWav = (port: number, name: string) => {
+    const body = new FormData();
+    body.append('format', 'mp3');
+    body.append('file', new Blob(['x']), name);
+    return fetch(`http://127.0.0.1:${port}/api/convert`, { method: 'POST', body }).then((res) =>
+      res.text(),
+    );
+  };
+
+  it('dos conversiones a la vez no eligen la misma salida, y el nombre se libera', async () => {
+    const outputs: string[] = [];
+    const fail: (() => void)[] = [];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(convertFile).mockReset();
+    vi.mocked(convertFile).mockImplementation(
+      (_in, out) =>
+        new Promise<void>((_, reject) => {
+          outputs.push(path.basename(out));
+          fail.push(() => reject(new Error('fallo')));
+        }),
+    );
+    vi.mocked(probeMedia).mockRejectedValueOnce(new Error('sin ffprobe'));
+    const started = await startServer({ port: 0 });
+    close = started.close;
+
+    await postWav(started.port, 'prueba.wav');
+    const first = postWav(started.port, 'prueba.wav');
+    await vi.waitFor(() => expect(outputs).toHaveLength(1));
+    const second = postWav(started.port, 'Prueba.wav');
+    await vi.waitFor(() => expect(outputs).toHaveLength(2));
+    fail.forEach((f) => f());
+    await Promise.all([first, second]);
+    const third = postWav(started.port, 'prueba.wav');
+    await vi.waitFor(() => expect(outputs).toHaveLength(3));
+    fail[2]();
+    await third;
+
+    expect(outputs).toEqual(['prueba.mp3', 'Prueba (2).mp3', 'prueba.mp3']);
+    vi.restoreAllMocks();
+  });
+
+  it('el porcentaje de una conversión nunca baja', async () => {
+    vi.mocked(convertFile).mockReset();
+    vi.mocked(convertFile).mockImplementation(async (_in, out, _format, _info, onProgress) => {
+      for (const seconds of [5, 3, 7, 6]) onProgress?.(seconds);
+      fs.writeFileSync(out, 'x');
+    });
+    vi.mocked(probeMedia).mockResolvedValueOnce({ duration: 10, format: null, streams: [] });
+    const started = await startServer({ port: 0 });
+    close = started.close;
+
+    const events = (await postWav(started.port, 'prueba.wav'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+
+    expect(events.filter((e) => e.type === 'progress').map((e) => e.percent)).toEqual([
+      0, 50, 70, 100,
+    ]);
+  });
+
+  it('arranca aunque no pueda borrar los temporales', async () => {
+    const rmSync = fs.rmSync;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+      if (target === INFO_DIR) throw new Error('EBUSY');
+      rmSync(target, options);
+    });
+    try {
+      const started = await startServer({ port: 0 });
+      close = started.close;
+
+      expect((await fetch(`http://127.0.0.1:${started.port}/api/files`)).status).toBe(200);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

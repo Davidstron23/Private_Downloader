@@ -84,6 +84,7 @@ Then open <http://localhost:5173>. In this mode, files are saved in `downloads/`
 | `pnpm test`      | Run the tests                                 |
 | `pnpm lint`      | Check the code with ESLint                    |
 | `pnpm typecheck` | Check the types                               |
+| `pnpm check`     | Run format, lint, types and tests at once     |
 | `pnpm format`    | Format the code with Prettier                 |
 | `pnpm build`     | Build the frontend for production             |
 | `pnpm desktop`   | Build and open the desktop app                |
@@ -94,7 +95,7 @@ Then open <http://localhost:5173>. In this mode, files are saved in `downloads/`
 
 - The interface runs on port 5173 and the backend on 3007.
 - If yt-dlp is not on your `PATH`, set its location in the `YTDLP_PATH` environment variable.
-- The desktop app unpacks about 550 MB in `%LOCALAPPDATA%\Private Downloader`. If you stop using it, you can delete that folder.
+- The desktop app unpacks about 565 MB in `%LOCALAPPDATA%\Private Downloader`. If you stop using it, you can delete that folder.
 - A link to a playlist downloads only that video.
 - Changes reach `main` through pull requests. After cloning, run `git config core.hooksPath .githooks` to block direct pushes.
 

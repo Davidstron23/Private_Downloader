@@ -1,5 +1,6 @@
 import { useState, DragEvent, ChangeEvent, KeyboardEvent, ReactNode } from 'react';
-import { FileArrowUp, WarningCircle } from '@phosphor-icons/react';
+import { FileArrowUpIcon as FileArrowUp } from '@phosphor-icons/react/dist/csr/FileArrowUp';
+import { WarningCircleIcon as WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { classifyLinks, parseFileForUrls } from '../utils/fileParser';
 import { CheckStroke } from './icons';
 import { isSubmitShortcut, linkCounterParts } from '../ui';

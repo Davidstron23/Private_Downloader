@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { classifyLinks } from './utils/fileParser';
 import { downloadDisabledReason } from './ui';
-import { Trash, X } from '@phosphor-icons/react';
+import { TrashIcon as Trash } from '@phosphor-icons/react/dist/csr/Trash';
+import { XIcon as X } from '@phosphor-icons/react/dist/csr/X';
 import StatusBanner from './components/StatusBanner';
 import FormatSelector from './components/FormatSelector';
 import UrlInput from './components/UrlInput';
@@ -43,6 +44,7 @@ export default function App() {
     queueDone,
     serverStatus,
     startDownload,
+    prepareDownload,
     cancelDownload,
     clearDownloads,
   } = useSocket();
@@ -55,6 +57,16 @@ export default function App() {
       setLibraryRefresh((prev) => prev + 1);
     }
   }
+
+  // Sin conexión no hay cola en curso: nadie va a mandar queue:done
+  if (isDownloading && !isConnected) setIsDownloading(false);
+
+  // Al dejar de escribir se manda la lista al servidor para que la vaya preparando
+  useEffect(() => {
+    if (!isConnected || isDownloading) return;
+    const timer = setTimeout(() => prepareDownload(classifyLinks(urlText).valid), 500);
+    return () => clearTimeout(timer);
+  }, [urlText, isConnected, isDownloading, prepareDownload]);
 
   const handleStartDownload = (): void => {
     const urls = classifyLinks(urlText).valid;
@@ -188,14 +200,18 @@ export default function App() {
           </div>
         )}
 
-        {section === 'convert' && (
-          <div role="tabpanel" id="panel-convert" aria-labelledby="tab-convert">
-            <ConvertPanel
-              onConverted={() => setLibraryRefresh((prev) => prev + 1)}
-              onBusyChange={setIsConverting}
-            />
-          </div>
-        )}
+        {/* Siempre montado: desmontarlo perdería la conversión en curso */}
+        <div
+          role="tabpanel"
+          id="panel-convert"
+          aria-labelledby="tab-convert"
+          hidden={section !== 'convert'}
+        >
+          <ConvertPanel
+            onConverted={() => setLibraryRefresh((prev) => prev + 1)}
+            onBusyChange={setIsConverting}
+          />
+        </div>
 
         {section === 'library' && (
           <div role="tabpanel" id="panel-library" aria-labelledby="tab-library">
