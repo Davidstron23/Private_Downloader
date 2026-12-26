@@ -18,7 +18,8 @@ const AUDIO_ENCODE: Record<string, string[]> = {
 };
 
 const VIDEO_ENCODE: Record<string, string[]> = {
-  mp4: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '20'],
+  // veryfast tarda menos de la mitad que medium y la diferencia de calidad no se aprecia
+  mp4: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
   // realtime con cpu-used 6 es mucho más rápido que good; a cambio el fichero pesa algo más
   webm: [
     '-c:v',
@@ -36,6 +37,20 @@ const VIDEO_ENCODE: Record<string, string[]> = {
   ],
 };
 
+// H.264 en la tarjeta NVIDIA: casi el doble de rápido que x264 veryfast y con algo más de calidad.
+const NVENC_MP4 = [
+  '-c:v',
+  'h264_nvenc',
+  '-preset',
+  'p4',
+  '-cq',
+  '25',
+  '-b:v',
+  '0',
+  '-pix_fmt',
+  'yuv420p',
+];
+
 // Opciones del contenedor, valen se copie o se recodifique.
 const CONTAINER_OPTIONS: Record<string, string[]> = {
   mp4: ['-movflags', '+faststart'],
@@ -52,8 +67,10 @@ const COPY_AUDIO: Record<string, string[]> = {
   webm: ['opus', 'vorbis'],
 };
 
+const is8bit420 = (s: StreamInfo): boolean => s.pixFmt === 'yuv420p' || s.pixFmt === 'yuvj420p';
+
 const COPY_VIDEO: Record<string, (stream: StreamInfo) => boolean> = {
-  mp4: (s) => s.codec === 'h264' && (s.pixFmt === 'yuv420p' || s.pixFmt === 'yuvj420p'),
+  mp4: (s) => s.codec === 'h264' && is8bit420(s),
   webm: (s) => ['vp8', 'vp9', 'av1'].includes(s.codec),
 };
 
@@ -111,6 +128,7 @@ export function buildConvertArgs(
   output: string,
   format: string,
   info: MediaInfo = NO_INFO,
+  nvenc = false,
 ): string[] {
   const isAudio = formatKind(format) === 'audio';
   let codecs: string[];
@@ -121,8 +139,13 @@ export function buildConvertArgs(
     // H.264 en AVI no tiene marcas de tiempo fiables, así que ahí el vídeo siempre se recodifica
     const copyVideo =
       !isAudio && info.format !== 'avi' && allFit(info, 'video', (s) => COPY_VIDEO[format](s));
+    // Con 10 bits o 4:4:4 la tarjeta los rebajaría a 8 bits 4:2:0 y x264 no: mismo resultado en todos los PC
+    const video =
+      nvenc && format === 'mp4' && allFit(info, 'video', is8bit420)
+        ? NVENC_MP4
+        : VIDEO_ENCODE[format];
     codecs = [
-      ...(isAudio ? [] : copyVideo ? ['-c:v', 'copy'] : VIDEO_ENCODE[format]),
+      ...(isAudio ? [] : copyVideo ? ['-c:v', 'copy'] : video),
       ...(copyAudio ? ['-c:a', 'copy'] : AUDIO_ENCODE[format]),
       ...(CONTAINER_OPTIONS[format] ?? []),
     ];
@@ -215,7 +238,9 @@ export function probeMedia(input: string): Promise<MediaInfo> {
   });
 }
 
-export function convertFile(
+// Si hay que recodificar el vídeo de un mp4 se prueba la tarjeta y, si falla por lo que sea, x264.
+// El fallo no se recuerda: puede deberse al fichero, y sin tarjeta se detecta en décimas de segundo.
+export async function convertFile(
   input: string,
   output: string,
   format: string,
@@ -223,11 +248,49 @@ export function convertFile(
   onProgress?: (seconds: number) => void,
   signal?: AbortSignal,
 ): Promise<void> {
+  const software = buildConvertArgs(input, output, format, info);
+  const hardware = buildConvertArgs(input, output, format, info, true);
+  // Si la salida ya existía no se reintenta: borrarla destruiría un fichero ajeno.
+  if (!hardware.includes('h264_nvenc') || fs.existsSync(output)) {
+    return runFfmpeg(software, output, onProgress, signal);
+  }
+  let reached = 0;
+  try {
+    await runFfmpeg(
+      hardware,
+      output,
+      (seconds) => {
+        reached = seconds;
+        onProgress?.(seconds);
+      },
+      signal,
+    );
+  } catch (err) {
+    if (err instanceof CancelledError || err instanceof MissingAudioError) throw err;
+    console.error('NVENC no ha podido convertir, se reintenta con x264');
+    // -n no sobrescribe: hay que quitar la salida a medias
+    await fs.promises.rm(output, { force: true });
+    // el reintento empieza de cero: se calla hasta pasar lo ya avisado para que la barra no retroceda
+    await runFfmpeg(
+      software,
+      output,
+      (seconds) => {
+        if (seconds > reached) onProgress?.(seconds);
+      },
+      signal,
+    );
+  }
+}
+
+function runFfmpeg(
+  args: string[],
+  output: string,
+  onProgress?: (seconds: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new CancelledError());
-    const proc = spawn('ffmpeg', buildConvertArgs(input, output, format, info), {
-      windowsHide: true,
-    });
+    const proc = spawn('ffmpeg', args, { windowsHide: true });
     let aborted = false;
     const onAbort = (): void => {
       aborted = true;
