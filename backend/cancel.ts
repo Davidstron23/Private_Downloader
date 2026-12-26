@@ -1,7 +1,6 @@
 import { spawn, ChildProcess } from 'child_process';
 import path from 'path';
 
-// Se lanza cuando el usuario cancela una descarga o conversión en curso.
 export class CancelledError extends Error {
   constructor() {
     super('Cancelado');

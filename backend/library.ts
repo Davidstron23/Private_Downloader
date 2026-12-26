@@ -79,7 +79,6 @@ export interface BulkDeleteResult {
 
 export const MAX_BULK_PATHS = 1000;
 
-// Valida el cuerpo del borrado múltiple: array de 1 a 1000 cadenas no vacías.
 export function isValidPathList(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
@@ -89,7 +88,7 @@ export function isValidPathList(value: unknown): value is string[] {
   );
 }
 
-// Borra varios ficheros de la biblioteca. Nunca se detiene en el primer error.
+// Nunca se detiene en el primer error.
 export function deleteLibraryFiles(dir: string, relPaths: string[]): BulkDeleteResult {
   const result: BulkDeleteResult = { deleted: [], failed: [] };
 
