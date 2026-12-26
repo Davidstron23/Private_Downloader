@@ -1,3 +1,5 @@
 pnpm-lock.yaml
 downloads/
 dist/
+.claude/
+.impeccable/

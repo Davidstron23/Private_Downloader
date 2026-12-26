@@ -14,11 +14,12 @@
     "desktop": "pnpm build && pnpm --filter ./desktop start",
     "dist": "pnpm build && pnpm --filter ./desktop dist",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "format:check": "prettier --check . --cache",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r exec tsc --noEmit -p .",
-    "build": "pnpm -r build"
+    "typecheck": "pnpm -r exec tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsc.tsbuildinfo",
+    "build": "pnpm -r build",
+    "check": "pnpm --no-bail run \"/^(format:check|lint|typecheck|test)$/\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
