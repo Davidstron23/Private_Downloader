@@ -26,3 +26,39 @@ it('el socket se conecta a la misma dirección que la página', () => {
 
   expect(new URL(uri).origin).toBe(window.location.origin);
 });
+
+it('download:prepare solo se emite con conexión y cuando la lista cambia', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  const root = createRoot(document.createElement('div'));
+  let hook!: ReturnType<typeof useSocket>;
+  const Probe = () => {
+    hook = useSocket();
+    return null;
+  };
+
+  act(() => root.render(createElement(Probe)));
+  const socket = vi.mocked(io).mock.results.at(-1)!.value as Socket;
+  const emit = vi.spyOn(socket, 'emit').mockImplementation(() => socket);
+  const connect = () => act(() => socket.listeners('connect').forEach((listener) => listener()));
+  const prepared = () =>
+    emit.mock.calls.filter(([event]) => event === 'download:prepare').map(([, data]) => data.urls);
+  const prepare = (...urls: string[]) => act(() => hook.prepareDownload(urls));
+
+  prepare('a'); // sin conexión
+  socket.connected = true;
+  connect();
+  prepare(); // vacía sin haber enviado nada
+  prepare('a');
+  prepare('a'); // repetida
+  prepare(); // ya no quedan enlaces: el servidor tiene que cancelar
+  prepare('a');
+  connect(); // tras reconectar el servidor no sabe nada
+  prepare('a');
+  act(() => hook.startDownload(['b']));
+  prepare('b'); // ya la tiene por la descarga
+
+  expect(prepared()).toEqual([['a'], [], ['a'], ['a']]);
+  act(() => root.unmount());
+  vi.unstubAllGlobals();
+});

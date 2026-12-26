@@ -23,6 +23,7 @@ import {
   type KindFilter,
   type LibrarySort,
 } from '../library';
+import { cachedLibrary, invalidateLibrary, libraryVersion, storeLibrary } from '../libraryCache';
 import ConfirmDialog from './ConfirmDialog';
 import Listbox from './Listbox';
 import Segmented from './Segmented';
@@ -47,8 +48,10 @@ interface FileLibraryProps {
 }
 
 export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
-  const [files, setFiles] = useState<FileItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  // Con lista guardada se pinta al momento y se vuelve a pedir por detrás
+  const [files, setFiles] = useState<FileItem[]>(() => cachedLibrary<FileItem>() ?? []);
+  const [loading, setLoading] = useState<boolean>(() => cachedLibrary() === null);
+  const requestRef = useRef<AbortController | null>(null);
   const [query, setQuery] = useState<string>('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [format, setFormat] = useState<string>('all');
@@ -74,22 +77,27 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const selectedPaths = files.filter((f) => selected.has(f.path)).map((f) => f.path);
 
   useEffect(() => {
+    const request = new AbortController();
+    requestRef.current = request;
     const fetchFiles = async (): Promise<void> => {
+      const requestedAt = libraryVersion();
       try {
-        const res = await fetch('/api/files');
+        const res = await fetch('/api/files', { signal: request.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: FileItem[] = await res.json();
         setFiles(data);
+        storeLibrary(data, requestedAt);
         setLoadError(false);
       } catch (err) {
+        if (request.signal.aborted) return;
         console.error('Failed to fetch files:', err);
         setLoadError(true);
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     };
 
     fetchFiles();
+    return () => request.abort();
   }, [refreshTrigger, retryTick]);
 
   // Tras borrar, el foco pasa a la fila vecina (o al título si no queda ninguna en la página).
@@ -131,7 +139,14 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     setRetryTick((tick) => tick + 1);
   };
 
+  // Una lectura en marcha traería la lista anterior al borrado
+  const dropCache = (): void => {
+    requestRef.current?.abort();
+    invalidateLibrary();
+  };
+
   const deleteFile = async (file: FileItem): Promise<void> => {
+    dropCache();
     setBulkError(null);
     setBulkNotice(null);
     try {
@@ -155,6 +170,9 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     } catch (err) {
       console.error('Failed to delete file:', err);
       setBulkError(`No se pudo borrar «${file.filename}»`);
+    } finally {
+      // Otra visita a la pestaña pudo guardar la lista mientras se borraba
+      invalidateLibrary();
     }
   };
 
@@ -167,6 +185,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
   const deleteSelected = async (): Promise<void> => {
     const paths = selectedPaths;
+    dropCache();
     setBulkDeleting(true);
     setBulkError(null);
     setBulkNotice(null);
@@ -198,6 +217,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       console.error('Failed to delete files:', err);
       setBulkError('No se pudo completar el borrado');
     } finally {
+      invalidateLibrary();
       setBulkDeleting(false);
     }
   };

@@ -43,6 +43,7 @@ export default function App() {
     queueDone,
     serverStatus,
     startDownload,
+    prepareDownload,
     cancelDownload,
     clearDownloads,
   } = useSocket();
@@ -55,6 +56,13 @@ export default function App() {
       setLibraryRefresh((prev) => prev + 1);
     }
   }
+
+  // Al dejar de escribir se manda la lista al servidor para que la vaya preparando
+  useEffect(() => {
+    if (!isConnected || isDownloading) return;
+    const timer = setTimeout(() => prepareDownload(classifyLinks(urlText).valid), 500);
+    return () => clearTimeout(timer);
+  }, [urlText, isConnected, isDownloading, prepareDownload]);
 
   const handleStartDownload = (): void => {
     const urls = classifyLinks(urlText).valid;
