@@ -1,7 +1,6 @@
 #!/bin/sh
-# Local lock: blocks any direct push to main. Copy to .githooks/pre-push and activate with:
+# Local lock: blocks any direct push to main. Activate with:
 #   git config core.hooksPath .githooks
-#   git update-index --chmod=+x .githooks/pre-push
 # Limit: `git push --no-verify` skips it. It guards against slips, not against yourself.
 
 protected_branch="main"
