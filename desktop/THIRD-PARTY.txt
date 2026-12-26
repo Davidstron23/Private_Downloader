@@ -1,8 +1,9 @@
 Private Downloader incluye estos programas, sin modificar. Cada uno conserva su licencia.
 Private Downloader includes these programs, unmodified. Each one keeps its own license.
 
-yt-dlp
-  Licencia / License: Unlicense. El ejecutable incluye componentes GPLv3+ / The executable includes GPLv3+ components.
+yt-dlp (yt-dlp.exe y la carpeta / and the folder _internal)
+  Licencia / License: Unlicense. Incluye componentes GPLv3+ / It includes GPLv3+ components.
+  Las licencias de sus componentes, en / Component licenses in _internal/THIRD_PARTY_LICENSES.txt
   Código / Source: https://github.com/yt-dlp/yt-dlp
 
 FFmpeg (ffmpeg.exe, ffprobe.exe), compilado por / built by gyan.dev
