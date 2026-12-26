@@ -152,7 +152,6 @@ export default function App() {
             <h1 className="brand-title m-0 text-xl font-semibold leading-tight tracking-[-0.01em] text-[#F7F0E2]">
               Private Downloader
             </h1>
-            {/* Ecualizador decorativo, estático */}
             <span className="brand-eq" aria-hidden="true">
               {[8, 16, 22, 12, 18, 6].map((h, i) => (
                 <i key={i} style={{ height: h }} />

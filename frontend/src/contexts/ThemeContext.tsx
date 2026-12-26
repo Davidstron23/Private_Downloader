@@ -25,19 +25,16 @@ interface ThemeProviderProps {
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => {
-    // Leer de localStorage o usar preferencia del sistema
     const stored = localStorage.getItem('theme') as Theme | null;
     if (stored) return stored;
 
-    // Detectar preferencia del sistema
     if (window.matchMedia('(prefers-color-scheme: light)').matches) {
       return 'light';
     }
     return 'dark';
   });
 
-  // Aplicar clase 'dark' al <html> cuando sea necesario. Es layout effect para no quedarse
-  // nunca un frame por detrás (el script de index.html ya la pone antes del primer pintado)
+  // Layout effect para no ir un frame por detrás; index.html ya pone la clase antes del primer pintado
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -64,7 +61,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       });
       return;
     }
-    // Sin animación si pide menos movimiento
     if (reduced) {
       setTheme(flip);
       return;

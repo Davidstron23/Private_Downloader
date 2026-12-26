@@ -7,7 +7,6 @@ interface CheckboxProps {
   ariaDescribedBy?: string;
 }
 
-// Casilla propia: botón de 44 px con role checkbox y estado true / false / mixed
 export default function Checkbox({ checked, onChange, ariaLabel, ariaDescribedBy }: CheckboxProps) {
   return (
     <button

@@ -3,8 +3,6 @@ import { io, Socket } from 'socket.io-client';
 import { markCancelled } from '../queue';
 import { invalidateLibrary } from '../libraryCache';
 
-// ---- Types ----
-
 export interface DownloadItem {
   url: string;
   title?: string;
@@ -76,8 +74,6 @@ export interface UseSocketReturn {
   clearDownloads: () => void;
 }
 
-// ---- Hook ----
-
 export function useSocket(): UseSocketReturn {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [downloads, setDownloads] = useState<Map<string, DownloadItem>>(new Map());
@@ -101,7 +97,6 @@ export function useSocket(): UseSocketReturn {
 
     socket.on('connect', () => {
       invalidateLibrary();
-      console.log('✅ Connected to server');
       preparedRef.current = '';
       setIsConnected(true);
       fetch('/api/health')
@@ -111,7 +106,6 @@ export function useSocket(): UseSocketReturn {
     });
 
     socket.on('disconnect', () => {
-      console.log('❌ Disconnected from server');
       setIsConnected(false);
       setServerStatus(null);
       // El servidor cancela la cola al desconectar y ya no puede avisar

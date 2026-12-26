@@ -59,7 +59,6 @@ const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv', '.mov', '.avi', '.m4v', '.wmv
 
 export const CONVERTIBLE_EXTENSIONS = [...AUDIO_EXTENSIONS, ...VIDEO_EXTENSIONS];
 
-// Tipo de un fichero a convertir según su extensión; null si no se puede convertir.
 export function fileKind(filename: string): FormatKind | null {
   const dot = filename.lastIndexOf('.');
   if (dot === -1) return null;

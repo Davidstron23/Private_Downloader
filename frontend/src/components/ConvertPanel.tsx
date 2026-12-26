@@ -20,8 +20,7 @@ import {
   fileMetaText,
   totalProgress,
 } from '../convert';
-import { ConvertEvent, parseNdjson } from '../ndjson';
-import { invalidateLibrary } from '../libraryCache';
+import { ConvertResult, requestConversion } from '../convertRequest';
 import ActionButton from './ActionButton';
 import Listbox from './Listbox';
 
@@ -29,12 +28,6 @@ interface ConvertPanelProps {
   onConverted: () => void;
   // Avisa a la cabecera de si hay una conversión en curso
   onBusyChange?: (busy: boolean) => void;
-}
-
-interface ConvertResult {
-  filename: string;
-  path: string;
-  sizeFormatted: string;
 }
 
 export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanelProps) {
@@ -47,9 +40,7 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
   const [progress, setProgress] = useState<number>(0);
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const xhrRef = useRef<XMLHttpRequest | null>(null);
-  // Se pone a true al cancelar para que onabort no lo cuente como error
-  const cancelledRef = useRef<boolean>(false);
+  const cancelRef = useRef<(() => void) | null>(null);
 
   const chooseFile = (chosen: File | undefined): void => {
     if (!chosen) return;
@@ -93,106 +84,39 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
     setError(null);
     setResult(null);
 
-    const body = new FormData();
-    body.append('format', format);
-    body.append('file', file);
-
-    const xhr = new XMLHttpRequest();
-    xhrRef.current = xhr;
-    cancelledRef.current = false;
-    xhr.open('POST', '/api/convert');
-
-    // done y error se tratan una sola vez; consumed marca lo ya parseado de responseText.
-    let finished = false;
-    let consumed = 0;
-    const finish = (message: string | null, done?: ConvertResult): void => {
-      if (finished) return;
-      finished = true;
-      // También con error: el servidor borra la salida a medias, que pudo llegar a listarse
-      invalidateLibrary();
-      if (done) {
+    cancelRef.current = requestConversion(file, format, {
+      onProgress: (current, value) => {
+        if (current === 'uploading') setPhase(current);
+        setPercent(value);
+        // Con porcentaje desconocido la barra conserva el ancho
+        const total = totalProgress(current, value);
+        if (total !== null) setProgress(total);
+      },
+      onUploaded: () => {
+        setPhase('converting');
+        setPercent(null);
+        setProgress(50);
+      },
+      onDone: (done) => {
         setProgress(100);
         setResult(done);
         onConverted();
-      }
-      if (message) setError(message);
-      setPhase('idle');
-    };
-
-    // Guarda el porcentaje de la fase y el progreso total; con null conserva el ancho actual
-    const report = (current: ConvertPhase, value: number | null): void => {
-      setPercent(value);
-      const total = totalProgress(current, value);
-      if (total !== null) setProgress(total);
-    };
-
-    const isStream = (): boolean =>
-      xhr.status === 200 && (xhr.getResponseHeader('Content-Type') ?? '').includes('ndjson');
-
-    const processStream = (): void => {
-      const chunk = xhr.responseText.slice(consumed);
-      const { events, rest } = parseNdjson(chunk);
-      consumed += chunk.length - rest.length;
-      for (const raw of events) {
-        const event = raw as ConvertEvent;
-        if (event.type === 'progress') report('converting', event.percent);
-        else if (event.type === 'done')
-          finish(null, {
-            filename: event.filename,
-            path: event.path,
-            sizeFormatted: event.sizeFormatted,
-          });
-        else if (event.type === 'error') finish(event.error);
-      }
-    };
-
-    xhr.upload.onprogress = (e: ProgressEvent) => {
-      setPhase('uploading');
-      report('uploading', e.lengthComputable ? Math.round((e.loaded / e.total) * 100) : null);
-    };
-    xhr.upload.onload = () => {
-      setPhase('converting');
-      report('converting', null);
-      setProgress(50);
-    };
-    xhr.onprogress = () => {
-      if (isStream()) processStream();
-    };
-    xhr.onload = () => {
-      if (xhr.status !== 200) {
-        let message = 'No se pudo convertir el fichero';
-        try {
-          message = JSON.parse(xhr.responseText).error ?? message;
-        } catch {
-          // cuerpo no JSON: mensaje genérico
-        }
-        finish(message);
-        return;
-      }
-      if (isStream()) processStream();
-      finish('La conversión se interrumpió');
-    };
-    xhr.onerror = () => finish('No se pudo conectar con el servidor');
-    xhr.onabort = () => {
-      if (cancelledRef.current) {
-        // Cancelada por el usuario: vuelve a reposo sin error y conserva el fichero
-        finished = true;
-        invalidateLibrary();
+        setPhase('idle');
+      },
+      onError: (message) => {
+        if (message) setError(message);
+        setPhase('idle');
+      },
+      // Vuelve a reposo sin error y conserva el fichero
+      onCancel: () => {
         setProgress(0);
         setPercent(null);
         setPhase('idle');
-        return;
-      }
-      finish('No se pudo conectar con el servidor');
-    };
-
-    xhr.send(body);
+      },
+    });
   };
 
-  const handleCancelConvert = (): void => {
-    cancelledRef.current = true;
-    xhrRef.current?.abort();
-  };
+  const handleCancelConvert = (): void => cancelRef.current?.();
 
   // Al pasar sobre un hijo del área no se considera que se haya salido de ella
   const handleDragLeave = (e: DragEvent<HTMLElement>): void => {
@@ -461,7 +385,7 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
   );
 }
 
-// Dos flechas que, al convertir, se mueven en cinta (la de arriba sale por la derecha y reentra por la izquierda)
+// Dos flechas que, al convertir, se mueven en cinta
 function ConvertArrows({ busy }: { busy: boolean }) {
   return (
     <svg

@@ -6,8 +6,7 @@ allowBuilds:
   # Dependencia de electron-builder que solo sirve para otro tipo de instalador.
   electron-winstaller: false
   esbuild: true
-# engine.io-client (via socket.io-client) still pins ws ~8.21, which has a DoS advisory
-# (GHSA-37g9-w4hg-h9qr). The browser build uses the native WebSocket, so forcing the
-# patched ws here only affects Node-side installs. Remove when engine.io-client widens its range.
+# engine.io-client (socket.io-client) pins ws ~8.21, which has a DoS issue (GHSA-37g9-w4hg-h9qr).
+# Node-side only (browsers use native WebSocket). Remove when engine.io-client widens its range.
 overrides:
   engine.io-client>ws: ^8.23.0

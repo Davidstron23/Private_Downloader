@@ -234,7 +234,6 @@ function infoOf(streams: StreamInfo[], format = 'mov,mp4,m4a,3gp,3g2,mj2'): Medi
   return { duration: 10, format, streams };
 }
 
-// Valor de una opción (-c:v, -c:a...) dentro de los argumentos.
 function optionValue(args: string[], option: string): string | undefined {
   const i = args.indexOf(option);
   return i === -1 ? undefined : args[i + 1];
