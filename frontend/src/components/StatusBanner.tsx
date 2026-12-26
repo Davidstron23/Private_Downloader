@@ -3,11 +3,7 @@ import { CheckStroke } from './icons';
 
 interface StatusBannerProps {
   isConnected: boolean;
-  serverStatus: {
-    status: string;
-    dependencies: { ytdlp: boolean; ffmpeg: boolean };
-    message: string;
-  } | null;
+  serverStatus: { dependencies: { ytdlp: boolean; ffmpeg: boolean } } | null;
 }
 
 function DependencyCheck({ name, ok }: { name: string; ok: boolean }) {

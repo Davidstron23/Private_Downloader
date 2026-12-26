@@ -34,9 +34,7 @@ interface QueueStatus {
 }
 
 interface ServerStatus {
-  status: string;
   dependencies: { ytdlp: boolean; ffmpeg: boolean };
-  message: string;
 }
 
 interface DownloadInfoEvent {
@@ -109,13 +107,7 @@ export function useSocket(): UseSocketReturn {
       fetch('/api/health')
         .then((res) => res.json())
         .then((data: ServerStatus) => setServerStatus(data))
-        .catch(() =>
-          setServerStatus({
-            status: 'error',
-            dependencies: { ytdlp: false, ffmpeg: false },
-            message: 'No se puede conectar con el servidor',
-          }),
-        );
+        .catch(() => setServerStatus({ dependencies: { ytdlp: false, ffmpeg: false } }));
     });
 
     socket.on('disconnect', () => {

@@ -19,7 +19,8 @@ const AUDIO_ENCODE: Record<string, string[]> = {
 
 const VIDEO_ENCODE: Record<string, string[]> = {
   // veryfast tarda menos de la mitad que medium y la diferencia de calidad no se aprecia
-  mp4: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
+  // yuv420p: con 10 bits o RGB saldría High 10 o 4:4:4, que muchos reproductores no abren
+  mp4: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p'],
   // realtime con cpu-used 6 es mucho más rápido que good; a cambio el fichero pesa algo más
   webm: [
     '-c:v',
@@ -139,22 +140,22 @@ export function buildConvertArgs(
   nvenc = false,
 ): string[] {
   const isAudio = formatKind(format) === 'audio';
+  // El vídeo de un AVI no trae marcas de tiempo fiables: no se puede copiar, ni siquiera a mkv
+  const isAvi = info.format === 'avi';
+  const toH264 = format === 'mp4' || (format === 'mkv' && isAvi);
+  const crop = toH264 && !allFit(info, 'video', isEvenSize) ? CROP_TO_EVEN : [];
+  const h264 = nvenc ? NVENC_MP4 : VIDEO_ENCODE.mp4;
+  const video = [...(toH264 ? h264 : (VIDEO_ENCODE[format] ?? [])), ...crop];
   let codecs: string[];
   if (format === 'mkv') {
-    codecs = ['-c', 'copy'];
+    // mkv no admite mov_text, el subtítulo propio de mp4
+    const movText = info.streams.some((s) => s.codec === 'mov_text');
+    codecs = ['-c', 'copy', ...(isAvi ? video : []), ...(movText ? ['-c:s', 'srt'] : [])];
   } else {
     const copyAudio = allFit(info, 'audio', (s) => COPY_AUDIO[format]?.includes(s.codec) ?? false);
-    // H.264 en AVI no tiene marcas de tiempo fiables, así que ahí el vídeo siempre se recodifica
-    const copyVideo =
-      !isAudio && info.format !== 'avi' && allFit(info, 'video', (s) => COPY_VIDEO[format](s));
-    // Con 10 bits o 4:4:4 la tarjeta los rebajaría a 8 bits 4:2:0 y x264 no: mismo resultado en todos los PC
-    const video =
-      nvenc && format === 'mp4' && allFit(info, 'video', is8bit420)
-        ? NVENC_MP4
-        : VIDEO_ENCODE[format];
-    const crop = format === 'mp4' && !allFit(info, 'video', isEvenSize) ? CROP_TO_EVEN : [];
+    const copyVideo = !isAudio && !isAvi && allFit(info, 'video', (s) => COPY_VIDEO[format](s));
     codecs = [
-      ...(isAudio ? [] : copyVideo ? ['-c:v', 'copy'] : [...video, ...crop]),
+      ...(isAudio ? [] : copyVideo ? ['-c:v', 'copy'] : video),
       ...(copyAudio ? ['-c:a', 'copy'] : AUDIO_ENCODE[format]),
       ...(CONTAINER_OPTIONS[format] ?? []),
     ];
@@ -254,7 +255,7 @@ export function probeMedia(input: string): Promise<MediaInfo> {
   });
 }
 
-// Si hay que recodificar el vídeo de un mp4 se prueba la tarjeta y, si falla por lo que sea, x264.
+// Si hay que recodificar el vídeo a H.264 se prueba la tarjeta y, si falla por lo que sea, x264.
 // El fallo no se recuerda: puede deberse al fichero, y sin tarjeta se detecta en décimas de segundo.
 export async function convertFile(
   input: string,

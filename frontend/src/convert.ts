@@ -1,5 +1,5 @@
 import { FormatGroup, FormatKind, formatGroups, formatShortLabel } from './formats';
-import { formatSize } from './size';
+import { formatBytes } from '../../shared/size';
 import type { ListboxGroup } from './components/Listbox';
 
 export type ConvertPhase = 'idle' | 'uploading' | 'converting';
@@ -31,7 +31,7 @@ export function convertStatusText({ phase, percent, sourceKind, targetKind }: St
   return percent === null ? base : `${base} ${Math.round(percent)}\u00a0%`;
 }
 
-function toListbox(groups: FormatGroup[]): ListboxGroup[] {
+export function toListbox(groups: FormatGroup[]): ListboxGroup[] {
   return groups.map((g) => ({
     name: g.name,
     options: g.items.map((f) => ({
@@ -62,5 +62,5 @@ export function fileMetaText(
   filename: string,
   bytes: number | null,
 ): { ext: string; size: string | null } {
-  return { ext: fileExtension(filename), size: bytes === null ? null : formatSize(bytes) };
+  return { ext: fileExtension(filename), size: bytes === null ? null : formatBytes(bytes) };
 }

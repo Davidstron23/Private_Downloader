@@ -5,7 +5,9 @@ import { randomUUID } from 'crypto';
 import { writeInfoJson } from './downloader';
 import { isValidYouTubeUrl } from '../shared/youtube';
 
-export const INFO_DIR = path.join(os.tmpdir(), 'private-downloader', 'info');
+// Las conversiones suben aquí su copia; el servidor vacía la carpeta al arrancar
+export const TEMP_DIR = path.join(os.tmpdir(), 'private-downloader');
+const INFO_DIR = path.join(TEMP_DIR, 'info');
 
 const MAX_LINKS = 3;
 const MAX_RUNNING = 2;

@@ -4,12 +4,11 @@ import { Server, Socket } from 'socket.io';
 import multer, { FileFilterCallback } from 'multer';
 import path from 'path';
 import fs from 'fs';
-import os from 'os';
 import { AddressInfo } from 'net';
 
 import { downloadAudio, checkDependencies, DOWNLOADS_DIR, DownloadProgress } from './downloader';
 import { CancelledError } from './cancel';
-import { createPreparer, INFO_DIR } from './prepare';
+import { createPreparer, TEMP_DIR } from './prepare';
 import { isValidYouTubeUrl } from '../shared/youtube';
 import { fileKind } from '../shared/formats';
 import {
@@ -28,11 +27,11 @@ import {
   LIBRARY_EXTENSIONS,
   deleteLibraryFiles,
   isValidPathList,
-  formatBytes,
   listLibraryFiles,
   migrateRootFiles,
   resolveLibraryPath,
 } from './library';
+import { formatBytes } from '../shared/size';
 
 // ---- Types ----
 
@@ -76,11 +75,8 @@ class HttpError extends Error {
   }
 }
 
-const TEMP_UPLOAD_DIR = path.join(os.tmpdir(), 'private-downloader');
-fs.mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
-
 const convertUpload = multer({
-  storage: multer.diskStorage({ destination: TEMP_UPLOAD_DIR }),
+  storage: multer.diskStorage({ destination: TEMP_DIR }),
   limits: { fileSize: 4 * 1024 ** 3 },
   fileFilter: (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
     if (fileKind(fixFilename(file.originalname)) !== null) {
@@ -115,11 +111,6 @@ app.get('/api/health', async (req: Request, res: Response) => {
     status: 'ok',
     dependencies: deps,
     downloadsDir: DOWNLOADS_DIR,
-    message: !deps.ytdlp
-      ? '⚠️ No se encuentra yt-dlp. Descarga el ejecutable y ponlo en el PATH, o indica su ruta en YTDLP_PATH'
-      : !deps.ffmpeg
-        ? '⚠️ No se encuentra ffmpeg. Instálalo para tu sistema operativo.'
-        : '✅ Todas las dependencias están listas',
   });
 });
 
@@ -166,19 +157,7 @@ app.get('/api/download', (req: Request, res: Response) => {
   res.download(filepath);
 });
 
-app.delete('/api/files', (req: Request, res: Response) => {
-  const filepath = resolveRequestedFile(req, res);
-  if (!filepath) return;
-
-  try {
-    fs.unlinkSync(filepath);
-    res.json({ success: true, message: 'Fichero borrado' });
-  } catch {
-    res.status(500).json({ error: 'No se pudo borrar el fichero' });
-  }
-});
-
-// Borrado múltiple: devuelve qué ficheros se borraron y cuáles fallaron.
+// Borra uno o varios: devuelve qué ficheros se borraron y cuáles fallaron.
 app.post('/api/files/delete', (req: Request, res: Response) => {
   const paths: unknown = req.body?.paths;
   if (!isValidPathList(paths)) {
@@ -452,6 +431,19 @@ interface StartOptions {
   frontendDir?: string;
 }
 
+// Restos de una sesión que no llegó a cerrarse bien: una copia subida puede pesar 4 GB
+function removeLeftovers(): void {
+  fs.mkdirSync(TEMP_DIR, { recursive: true });
+  // De uno en uno: si Windows retiene un fichero, los demás se borran igual
+  for (const name of fs.readdirSync(TEMP_DIR)) {
+    try {
+      fs.rmSync(path.join(TEMP_DIR, name), { recursive: true, force: true });
+    } catch (err) {
+      console.error('No se pudo borrar un temporal:', err);
+    }
+  }
+}
+
 function listen(port: number): Promise<void> {
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -474,13 +466,6 @@ export async function startServer({
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Video'), { recursive: true });
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
-  // Restos de una sesión que no llegó a cerrarse bien
-  try {
-    fs.rmSync(INFO_DIR, { recursive: true, force: true });
-  } catch (err) {
-    // Windows puede tener un fichero retenido: no es motivo para no arrancar
-    console.error('No se pudieron borrar los temporales:', err);
-  }
   const migrated = migrateRootFiles(DOWNLOADS_DIR);
   if (migrated > 0) {
     console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
@@ -493,6 +478,9 @@ export async function startServer({
     if (!frontendDir || (err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
     await listen(0);
   }
+
+  // Después de escuchar: un segundo arranque que falla no toca los temporales del primero
+  removeLeftovers();
 
   const realPort = (server.address() as AddressInfo).port;
   console.log('');

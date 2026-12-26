@@ -9,11 +9,8 @@ interface ActionButtonProps {
   busy?: boolean;
   // Icono dentro de la isla (por defecto, la flecha corta de descargar)
   icon?: ReactNode;
-  // Clase extra para el contenedor del icono: otra animación en lugar de la caída de la flecha
-  iconClassName?: string;
   // Si el icono hace la animación de caída al pulsar (arrow-drop, 620 ms)
   dropOnClick?: boolean;
-  type?: 'button' | 'submit';
   className?: string;
   'aria-describedby'?: string;
 }
@@ -27,9 +24,7 @@ export default function ActionButton({
   disabled = false,
   busy = false,
   icon,
-  iconClassName = '',
   dropOnClick = true,
-  type = 'button',
   className = '',
   'aria-describedby': describedBy,
 }: ActionButtonProps) {
@@ -48,7 +43,7 @@ export default function ActionButton({
 
   return (
     <button
-      type={type}
+      type="button"
       disabled={disabled}
       aria-busy={busy || undefined}
       aria-describedby={describedBy}
@@ -59,7 +54,7 @@ export default function ActionButton({
       <span className="cta-label">{children}</span>
       <span className="cta-isle" aria-hidden="true">
         <span className="cta-isle-disc">
-          <span className={`cta-arrow ${firing ? 'is-firing' : ''} ${iconClassName}`}>
+          <span className={`cta-arrow ${firing ? 'is-firing' : ''}`}>
             {icon ?? <ArrowShort size={24} />}
           </span>
         </span>

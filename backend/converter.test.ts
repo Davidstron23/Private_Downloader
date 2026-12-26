@@ -483,14 +483,49 @@ describe('buildConvertArgs (NVENC)', () => {
     expect(args).not.toContain('libx264');
   });
 
-  it('no la usa para copiar, con otros formatos de píxel, sin datos ni fuera de mp4', () => {
+  it('no la usa para copiar ni fuera de mp4', () => {
     const video = (pixFmt: string) => infoOf([{ type: 'video', codec: 'hevc', pixFmt }, aac]);
-    for (const info of [infoOf([h264, aac]), video('yuv420p10le'), video('yuv444p'), NO_INFO]) {
-      expect(buildConvertArgs('in', 'out.mp4', 'mp4', info, true)).not.toContain('h264_nvenc');
-    }
+    const copia = buildConvertArgs('in', 'out.mp4', 'mp4', infoOf([h264, aac]), true);
+    expect(copia).not.toContain('h264_nvenc');
     for (const format of ['webm', 'mkv', 'mp3']) {
       const args = buildConvertArgs('in', 'out', format, video('yuv420p'), true);
       expect(args, format).not.toContain('h264_nvenc');
+    }
+  });
+});
+
+describe('buildConvertArgs (entradas que fallaban)', () => {
+  it('a mkv, el mov_text pasa a srt y los demás subtítulos se copian', () => {
+    const sub = (codec: string) => infoOf([h264, aac, { type: 'subtitle', codec, pixFmt: null }]);
+    const args = (codec: string) => buildConvertArgs('in', 'out.mkv', 'mkv', sub(codec));
+    expect(optionValue(args('mov_text'), '-c:s')).toBe('srt');
+    for (const codec of ['subrip', 'ass', 'hdmv_pgs_subtitle']) {
+      expect(args(codec), codec).not.toContain('-c:s');
+    }
+  });
+
+  it('de avi a mkv recodifica el vídeo, también con la tarjeta, y copia el audio', () => {
+    const avi = infoOf([{ ...h264, width: 321, height: 240 }, aac], 'avi');
+    for (const [nvenc, encoder] of [
+      [false, 'libx264'],
+      [true, 'h264_nvenc'],
+    ] as const) {
+      const args = buildConvertArgs('in.avi', 'out.mkv', 'mkv', avi, nvenc);
+      expect(optionValue(args, '-c')).toBe('copy');
+      expect(optionValue(args, '-c:v')).toBe(encoder);
+      expect(args).toContain('-vf');
+      expect(args).not.toContain('-c:a');
+    }
+  });
+
+  it('al recodificar a H.264 sale siempre en yuv420p', () => {
+    for (const pixFmt of ['yuv420p10le', 'rgb24']) {
+      const info = infoOf([{ type: 'video', codec: 'vp9', pixFmt }]);
+      for (const nvenc of [false, true]) {
+        const args = buildConvertArgs('in', 'out.mp4', 'mp4', info, nvenc);
+        expect(optionValue(args, '-pix_fmt'), pixFmt).toBe('yuv420p');
+        expect(optionValue(args, '-c:v')).toBe(nvenc ? 'h264_nvenc' : 'libx264');
+      }
     }
   });
 });

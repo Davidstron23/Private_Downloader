@@ -44,6 +44,34 @@ describe('isValidYouTubeUrl', () => {
     }
   });
 
+  it('acepta v en cualquier posición, los directos y los enlaces sin https', () => {
+    const urls = [
+      'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ',
+      'https://www.youtube.com/watch?list=PLtKoi37ubAW1UW1At-ySR3RE-keZuDOHN&v=dQw4w9WgXcQ',
+      'https://www.youtube.com/live/dQw4w9WgXcQ?si=abc',
+      'youtube.com/watch?v=dQw4w9WgXcQ',
+      'youtu.be/dQw4w9WgXcQ',
+    ];
+    for (const url of urls) {
+      expect(isValidYouTubeUrl(url), url).toBe(true);
+    }
+  });
+
+  it('rechaza lo que yt-dlp podría leer como otro dominio u otra cosa', () => {
+    const texts = [
+      'https://youtube.com@malo.com/watch?v=abc',
+      'https://youtube.com\\@malo.com/watch?v=abc',
+      'https://malo.com/youtu.be/abc',
+      'ftp://youtu.be/abc',
+      '--exec=youtu.be/abc',
+      '-youtube.com/watch?v=abc',
+      'https://www.youtube.com/watch?list=abc',
+    ];
+    for (const text of texts) {
+      expect(isValidYouTubeUrl(text), JSON.stringify(text)).toBe(false);
+    }
+  });
+
   it('rechaza otros dominios, el texto vacío y el texto suelto', () => {
     const texts = [
       'https://vimeo.com/123456',
@@ -295,6 +323,44 @@ describe('downloadAudio', () => {
     expect(events).toEqual([{ title: 'Canción [Merger]', duration: 19 }, 'downloading', 'error']);
   });
 
+  it('lee el progreso cuando el tamaño es aproximado', async () => {
+    const { downloads } = mockYtdlp();
+    const events: unknown[] = [];
+
+    const result = downloadAudio(url, 'mp3', (progress) => events.push(progress));
+    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    await exit(
+      downloads[0],
+      '[download]   9.9% of ~  40.27MiB at    2.41MiB/s ETA 00:12 (frag 0/4)\n',
+      1,
+    );
+
+    await expect(result).rejects.toThrow('Error al descargar');
+    expect(events[0]).toEqual({
+      phase: 'downloading',
+      percent: 9.9,
+      size: '40.27MiB',
+      speed: '2.41MiB/s',
+      eta: '00:12',
+    });
+  });
+
+  it('sin la ruta final falla, en vez de quedarse con otro fichero', async () => {
+    const { downloads } = mockYtdlp();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sin-ruta-'));
+    const file = path.join(dir, 'Otro.mp3');
+    fs.writeFileSync(file, 'x');
+    try {
+      const result = downloadAudio(url, 'mp3');
+      const rejected = expect(result).rejects.toThrow('No se encontró el fichero');
+      await vi.waitFor(() => expect(downloads).toHaveLength(1));
+      await exit(downloads[0], `[download] Destination: ${file}\n`, 0);
+      await rejected;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('si los datos preparados fallan, repite con el enlace sin avisar del error', async () => {
     const { downloads, argsList } = mockYtdlp();
     const phases: string[] = [];
@@ -332,7 +398,7 @@ describe('downloadAudio', () => {
     try {
       const result = downloadAudio(url, 'mp3');
       await vi.waitFor(() => expect(downloads).toHaveLength(1));
-      await exit(downloads[0], `[ExtractAudio] Destination: ${file}\n`, 0);
+      await exit(downloads[0], `pd-file:${file}\n`, 0);
 
       await expect(result).resolves.toMatchObject({ filepath: file, title: 'Canción' });
     } finally {
@@ -343,14 +409,14 @@ describe('downloadAudio', () => {
 
   it('cualquier otro fallo al cerrar rechaza la promesa', async () => {
     const { downloads } = mockYtdlp();
-    vi.spyOn(fs, 'readdirSync').mockImplementation(() => {
+    vi.spyOn(fs, 'existsSync').mockImplementation(() => {
       throw new Error('EPERM');
     });
     try {
       const result = downloadAudio(url, 'mp3');
       const rejected = expect(result).rejects.toThrow('EPERM');
       await vi.waitFor(() => expect(downloads).toHaveLength(1));
-      await exit(downloads[0], '', 0);
+      await exit(downloads[0], 'pd-file:cancion.mp3\n', 0);
       await rejected;
     } finally {
       vi.restoreAllMocks();
