@@ -76,12 +76,10 @@ export default function Listbox({
     closeList(true);
   };
 
-  // Al abrir, el foco pasa a la lista
   useEffect(() => {
     if (open) listRef.current?.focus();
   }, [open]);
 
-  // La opción activa siempre a la vista
   useEffect(() => {
     if (!open || flat.length === 0) return;
     document
@@ -89,7 +87,6 @@ export default function Listbox({
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [open, active, flat, listId]);
 
-  // Clic fuera cierra
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent): void => {
