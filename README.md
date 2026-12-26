@@ -19,7 +19,7 @@ No ads, no tracking, and no website in the middle.
 
 ## Get started
 
-1. Download the `.exe` from the [latest release](https://github.com/Davidstron23/Private_Downloader/releases/latest) (about 200 MB).
+1. Download the `.exe` from the [latest release](https://github.com/Davidstron23/Private_Downloader/releases/latest) (195 MB).
 2. Open it. There is nothing to install, because yt-dlp and ffmpeg are inside.
 3. Paste your links, choose a format and press **Descargar**.
 
@@ -36,6 +36,18 @@ Your files are saved in the `Private Downloader` folder, inside your Music folde
 - Converts the audio and video files you already have, and extracts the audio from a video.
 - Cleans file names: no YouTube ID and no tags like "(Official Video)".
 - Keeps a library of your files that you can search, filter, sort and clean up in bulk.
+
+## Size and memory
+
+| What                           | How much     |
+| ------------------------------ | ------------ |
+| The `.exe` you download        | 195 MB       |
+| Disk space once unpacked       | 565 MB       |
+| Memory with the app open, idle | about 190 MB |
+| Memory while downloading       | up to 340 MB |
+| Memory while converting        | up to 590 MB |
+
+Measured in version 1.2.1 on the development computer, adding up all the app's processes. The downloads were audio and the conversions were one-minute 1080p videos. Larger videos can use more memory.
 
 ## How it works
 
@@ -95,7 +107,7 @@ Then open <http://localhost:5173>. In this mode, files are saved in `downloads/`
 
 - The interface runs on port 5173 and the backend on 3007.
 - If yt-dlp is not on your `PATH`, set its location in the `YTDLP_PATH` environment variable.
-- The desktop app unpacks about 565 MB in `%LOCALAPPDATA%\Private Downloader`. If you stop using it, you can delete that folder.
+- The desktop app unpacks its files in `%LOCALAPPDATA%\Private Downloader`. If you stop using it, you can delete that folder.
 - A link to a playlist downloads only that video.
 - Changes reach `main` through pull requests. After cloning, run `git config core.hooksPath .githooks` to block direct pushes.
 

@@ -19,7 +19,7 @@ Sin anuncios, sin rastreo y sin ninguna web de por medio.
 
 ## Cómo empezar
 
-1. Baja el `.exe` de la [última versión](https://github.com/Davidstron23/Private_Downloader/releases/latest) (unos 200 MB).
+1. Baja el `.exe` de la [última versión](https://github.com/Davidstron23/Private_Downloader/releases/latest) (195 MB).
 2. Ábrelo. No hay que instalar nada, porque yt-dlp y ffmpeg van dentro.
 3. Pega tus enlaces, elige el formato y pulsa **Descargar**.
 
@@ -36,6 +36,18 @@ Los archivos se guardan en la carpeta `Private Downloader`, dentro de tu carpeta
 - Convierte los audios y vídeos que ya tienes, y extrae el audio de un vídeo.
 - Limpia los nombres de los archivos: sin el ID de YouTube ni etiquetas como "(Official Video)".
 - Reúne tus archivos en una biblioteca donde puedes buscar, filtrar, ordenar y borrar varios a la vez.
+
+## Cuánto ocupa
+
+| Qué                                    | Cuánto       |
+| -------------------------------------- | ------------ |
+| El `.exe` que descargas                | 195 MB       |
+| Espacio en disco, descomprimida        | 565 MB       |
+| Memoria con la app abierta, sin usarla | unos 190 MB  |
+| Memoria al descargar                   | hasta 340 MB |
+| Memoria al convertir                   | hasta 590 MB |
+
+Medido en la versión 1.2.1, en el ordenador de desarrollo y sumando todos los procesos de la app. Las descargas eran de audio y las conversiones, de vídeos 1080p de un minuto. Con vídeos más grandes puede usar más memoria.
 
 ## Cómo funciona
 
@@ -95,7 +107,7 @@ Después abre <http://localhost:5173>. En este modo, los archivos se guardan en 
 
 - La interfaz usa el puerto 5173 y el backend el 3007.
 - Si yt-dlp no está en el `PATH`, indica su ruta en la variable de entorno `YTDLP_PATH`.
-- La app de escritorio descomprime unos 565 MB en `%LOCALAPPDATA%\Private Downloader`. Si dejas de usarla, puedes borrar esa carpeta.
+- La app de escritorio descomprime sus archivos en `%LOCALAPPDATA%\Private Downloader`. Si dejas de usarla, puedes borrar esa carpeta.
 - Un enlace a una lista de reproducción descarga solo ese vídeo.
 - Los cambios llegan a `main` con pull requests. Después de clonar, ejecuta `git config core.hooksPath .githooks` para bloquear los push directos.
 
