@@ -1,6 +1,6 @@
 // Iconos propios que Phosphor no cubre con el trazo aprobado
 
-// Flecha corta del botón de descarga (la "corta" elegida en el diseño)
+// Flecha corta del botón de descarga
 export function ArrowShort({ size = 24 }: { size?: number }) {
   return (
     <svg

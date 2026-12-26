@@ -2,7 +2,6 @@ import { useId } from 'react';
 import { useTheme } from '../hooks/useTheme';
 import { themeVisuals } from '../themeMorph';
 
-// Ocho rayos del sol, calculados una vez
 const RAYS = [0, 45, 90, 135, 180, 225, 270, 315].map((angle) => {
   const rad = (angle * Math.PI) / 180;
   const cos = Math.cos(rad);

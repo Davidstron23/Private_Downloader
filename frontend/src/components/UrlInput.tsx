@@ -21,7 +21,6 @@ interface FileInfoState {
   urlCount: number;
 }
 
-// Cuántas líneas no reconocidas se enseñan y cuánto se recortan las largas
 const MAX_INVALID_SHOWN = 3;
 const MAX_INVALID_LENGTH = 60;
 

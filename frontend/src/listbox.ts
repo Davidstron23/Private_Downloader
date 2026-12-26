@@ -32,7 +32,7 @@ export function nextIndex(
   return next < 0 || next >= count ? current : next;
 }
 
-// Id del <li>/<button> de una opción, para aria-activedescendant
+// Id de cada opción, para aria-activedescendant
 export function optionId(listId: string, value: string): string {
   return `${listId}-opt-${value}`;
 }

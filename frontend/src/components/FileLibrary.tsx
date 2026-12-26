@@ -1,11 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { ArrowsDownUpIcon as ArrowsDownUp } from '@phosphor-icons/react/dist/csr/ArrowsDownUp';
-import { DownloadSimpleIcon as DownloadSimple } from '@phosphor-icons/react/dist/csr/DownloadSimple';
-import { FilmStripIcon as FilmStrip } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { MagnifyingGlassIcon as MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { TrashIcon as Trash } from '@phosphor-icons/react/dist/csr/Trash';
 import { WaveformIcon as Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
-import { XIcon as X } from '@phosphor-icons/react/dist/csr/X';
 import {
   availableFormats,
   filterLibrary,
@@ -16,30 +12,23 @@ import {
   toggleSelected,
   libraryCounterText,
   libraryRangeText,
-  relativeDate,
   PAGE_SIZES,
-  type KindFilter,
+  type FileItem,
+  type LibraryFilters,
   type LibrarySort,
 } from '../library';
 import { cachedLibrary, invalidateLibrary, libraryVersion, storeLibrary } from '../libraryCache';
 import ConfirmDialog from './ConfirmDialog';
 import Listbox from './Listbox';
-import Segmented from './Segmented';
+import LibraryRow from './LibraryRow';
+import LibraryToolbar from './LibraryToolbar';
 import Checkbox from './Checkbox';
 import Pager from './Pager';
 import { bulkDeleteMessage, selectedCountLabel } from '../ui';
 
-interface FileItem {
-  filename: string;
-  path: string;
-  format: string;
-  size: number;
-  sizeFormatted: string;
-  createdAt: string;
-  kind: 'audio' | 'video';
-}
-
 type PendingDelete = { type: 'single'; file: FileItem } | { type: 'bulk' } | null;
+
+const NO_FILTERS: LibraryFilters = { query: '', kind: 'all', format: 'all' };
 
 interface FileLibraryProps {
   refreshTrigger: number;
@@ -50,9 +39,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [files, setFiles] = useState<FileItem[]>(() => cachedLibrary<FileItem>() ?? []);
   const [loading, setLoading] = useState<boolean>(() => cachedLibrary() === null);
   const requestRef = useRef<AbortController | null>(null);
-  const [query, setQuery] = useState<string>('');
-  const [kind, setKind] = useState<KindFilter>('all');
-  const [format, setFormat] = useState<string>('all');
+  const [filters, setFilters] = useState<LibraryFilters>(NO_FILTERS);
   const [sort, setSort] = useState<LibrarySort>('newest');
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
@@ -65,10 +52,6 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const [retryTick, setRetryTick] = useState<number>(0);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
-  // Al cerrar la búsqueda el foco vuelve a la lupa (pero no al montar)
-  const restoreSearchFocus = useRef(false);
   // Dónde poner el foco cuando la lista cambie tras un borrado
   const pendingFocus = useRef<{ index: number } | 'heading' | null>(null);
   // Solo cuentan los seleccionados que siguen en la lista (p. ej. tras recargarla)
@@ -115,16 +98,6 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     return () => cancelAnimationFrame(frame);
   }, [files]);
 
-  // Al abrir la búsqueda el foco va al campo; al cerrarla, de vuelta a la lupa
-  useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus();
-    else if (restoreSearchFocus.current) {
-      restoreSearchFocus.current = false;
-      searchButtonRef.current?.focus();
-    }
-  }, [searchOpen]);
-
-  // El aviso de borrado desaparece solo pasados unos segundos
   useEffect(() => {
     if (!bulkNotice) return;
     const timer = setTimeout(() => setBulkNotice(null), 6000);
@@ -200,6 +173,12 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     setBulkNotice(null);
   };
 
+  const changeFilters = (changes: Partial<LibraryFilters>): void => {
+    setFilters((prev) => ({ ...prev, ...changes }));
+    setPage(1);
+    resetSelection();
+  };
+
   const deleteSelected = async (): Promise<void> => {
     const paths = selectedPaths;
     setBulkDeleting(true);
@@ -234,7 +213,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   if (loading) {
     return (
       <div className="lib-card">
-        <div role="status" className="lib-state" style={{ color: 'var(--muted)' }}>
+        <div role="status" className="lib-state lib-loading">
           Cargando ficheros…
         </div>
       </div>
@@ -250,38 +229,27 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           <span className="lib-state-tile">
             <Waveform size={24} weight="regular" aria-hidden="true" />
           </span>
-          <p style={{ margin: 0, fontSize: 14.5, color: 'var(--ink)' }}>Todavía no hay ficheros</p>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-            Aquí aparecerá lo que descargues o conviertas
-          </p>
+          <p className="lib-state-title">Todavía no hay ficheros</p>
+          <p className="lib-hint">Aquí aparecerá lo que descargues o conviertas</p>
         </div>
       </div>
     );
   }
 
   // Si el formato elegido ya no existe para este tipo (p. ej. tras borrar), se ignora
-  const formats = availableFormats(files, kind);
-  const activeFormat = formats.includes(format) ? format : 'all';
-  const filtered = filterLibrary(files, { query, kind, format: activeFormat });
+  const formats = availableFormats(files, filters.kind);
+  const activeFilters: LibraryFilters = {
+    ...filters,
+    format: formats.includes(filters.format) ? filters.format : 'all',
+  };
+  const filtered = filterLibrary(files, activeFilters);
   const sorted = sortLibrary(filtered, sort);
   // currentPage es la página ya ajustada al rango válido (p. ej. tras borrar la última)
   const { items: pageItems, page: currentPage, totalPages } = paginate(sorted, page, pageSize);
 
   const clearFilters = (): void => {
-    setQuery('');
-    setKind('all');
-    setFormat('all');
-    setPage(1);
     setSearchOpen(false);
-    resetSelection();
-  };
-
-  const closeSearch = (): void => {
-    restoreSearchFocus.current = true;
-    setSearchOpen(false);
-    setQuery('');
-    setPage(1);
-    resetSelection();
+    changeFilters(NO_FILTERS);
   };
 
   const goToPage = (target: number): void => {
@@ -296,20 +264,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
   const pagePaths = pageItems.map((f) => f.path);
   const pageSelection = selectionState(selected, pagePaths);
   const now = new Date();
-  const hasQuery = query.trim() !== '';
-  const kindOptions: { value: KindFilter; label: string }[] = [
-    { value: 'all', label: 'Todo' },
-    { value: 'audio', label: 'Audio' },
-    { value: 'video', label: 'Vídeo' },
-  ];
-  const sortOptions: { value: LibrarySort; label: string }[] = [
-    { value: 'newest', label: 'Más recientes' },
-    { value: 'oldest', label: 'Más antiguos' },
-    { value: 'name-asc', label: 'Nombre A-Z' },
-    { value: 'name-desc', label: 'Nombre Z-A' },
-    { value: 'largest', label: 'Más grandes' },
-    { value: 'smallest', label: 'Más pequeños' },
-  ];
+  const query = filters.query.trim();
 
   return (
     <div ref={rootRef} className="lib-card">
@@ -319,114 +274,18 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
       {loadError && loadErrorBlock}
 
-      <div className="lib-toolbar" data-search={searchOpen}>
-        <div className="lib-ctl lib-ctl-seg" data-hidden={searchOpen}>
-          <Segmented
-            ariaLabel="Tipo"
-            value={kind}
-            options={kindOptions}
-            onChange={(value) => {
-              setKind(value);
-              setPage(1);
-              resetSelection();
-            }}
-          />
-        </div>
-        <div className="lib-ctl lib-ctl-fmt" data-hidden={searchOpen}>
-          <Listbox
-            id="library-format"
-            ariaLabel="Formato"
-            compact
-            className="lib-dd"
-            value={activeFormat}
-            groups={[
-              {
-                options: [
-                  { value: 'all', label: 'Todos' },
-                  ...formats.map((f) => ({ value: f, label: f.toUpperCase() })),
-                ],
-              },
-            ]}
-            onChange={(value) => {
-              setFormat(value);
-              setPage(1);
-              resetSelection();
-            }}
-          />
-        </div>
-        <div className="lib-ctl lib-ctl-sort" data-hidden={searchOpen}>
-          <span className="lib-sort-ico" aria-hidden="true">
-            <ArrowsDownUp size={16} weight="regular" />
-          </span>
-          <Listbox
-            id="library-sort"
-            ariaLabel="Orden"
-            compact
-            className="lib-dd"
-            value={sort}
-            groups={[{ options: sortOptions }]}
-            onChange={(value) => {
-              setSort(value as LibrarySort);
-              setPage(1);
-            }}
-          />
-        </div>
-
-        <button
-          ref={searchButtonRef}
-          type="button"
-          className="lib-ico"
-          aria-label={
-            hasQuery ? `Buscar por nombre (filtro activo: ${query.trim()})` : 'Buscar por nombre'
-          }
-          aria-expanded={searchOpen}
-          aria-controls="library-search-field"
-          data-hidden={searchOpen}
-          onClick={() => setSearchOpen(true)}
-          style={{ color: 'var(--ink)', visibility: searchOpen ? 'hidden' : 'visible' }}
-        >
-          <MagnifyingGlass size={22} weight="regular" aria-hidden="true" />
-          {hasQuery && <span className="lib-dot" aria-hidden="true" />}
-        </button>
-
-        <div
-          id="library-search-field"
-          className="lib-search"
-          data-open={searchOpen}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              e.stopPropagation();
-              closeSearch();
-            }
-          }}
-        >
-          <span style={{ display: 'flex', color: 'var(--accent)' }}>
-            <MagnifyingGlass size={19} weight="regular" aria-hidden="true" />
-          </span>
-          <input
-            ref={searchInputRef}
-            id="library-search"
-            type="search"
-            aria-label="Buscar por nombre"
-            placeholder="Buscar por nombre…"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(1);
-              resetSelection();
-            }}
-          />
-          <button
-            type="button"
-            className="lib-ico lib-search-x"
-            aria-label="Cerrar la búsqueda"
-            onClick={closeSearch}
-          >
-            <X size={16} weight="regular" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <LibraryToolbar
+        filters={activeFilters}
+        formats={formats}
+        sort={sort}
+        searchOpen={searchOpen}
+        onFilter={changeFilters}
+        onSort={(value) => {
+          setSort(value);
+          setPage(1);
+        }}
+        onSearchOpen={setSearchOpen}
+      />
 
       <div className="lib-head">
         <div className="lib-head-left">
@@ -444,20 +303,8 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                 }}
               />
               {selectedPaths.length > 0 ? (
-                <div
-                  role="region"
-                  aria-label="Acciones de selección"
-                  style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}
-                >
-                  <span
-                    id="library-selected-count"
-                    style={{
-                      paddingRight: 6,
-                      fontSize: 13.5,
-                      fontWeight: 500,
-                      color: 'var(--ink)',
-                    }}
-                  >
+                <div role="region" aria-label="Acciones de selección" className="lib-selection">
+                  <span id="library-selected-count" className="lib-selection-count">
                     {selectedCountLabel(selectedPaths.length)}
                   </span>
                   <button
@@ -481,7 +328,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
                   </button>
                 </div>
               ) : (
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>Seleccionar todo</span>
+                <span className="lib-hint">Seleccionar todo</span>
               )}
             </>
           )}
@@ -497,7 +344,7 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
       </div>
 
       {bulkError && (
-        <p role="alert" className="lib-error" style={{ margin: 0 }}>
+        <p role="alert" className="lib-error">
           {bulkError}
         </p>
       )}
@@ -507,10 +354,8 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
           <span className="lib-state-tile">
             <MagnifyingGlass size={24} weight="regular" aria-hidden="true" />
           </span>
-          <span style={{ fontSize: 14.5, color: 'var(--ink)' }}>
-            {hasQuery
-              ? `Nada coincide con «${query.trim()}».`
-              : 'No hay ficheros con estos filtros.'}
+          <span className="lib-state-title">
+            {query ? `Nada coincide con «${query}».` : 'No hay ficheros con estos filtros.'}
           </span>
           <button type="button" onClick={clearFilters} className="lib-ghost lib-ghost-accent">
             Quitar filtros
@@ -520,65 +365,19 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
 
       {filtered.length > 0 && (
         <div className="lib-rows">
-          {pageItems.map((file) => {
-            const on = selected.has(file.path);
-            const when = relativeDate(file.createdAt, now);
-            return (
-              <div key={file.path} className="lib-row" data-on={on}>
-                <Checkbox
-                  checked={on}
-                  ariaLabel={`Seleccionar ${file.filename}`}
-                  onChange={() => {
-                    setBulkNotice(null);
-                    setSelected(toggleSelected(selected, file.path));
-                  }}
-                />
-
-                <span className="lib-tile" aria-hidden="true">
-                  {file.kind === 'video' ? (
-                    <FilmStrip size={22} weight="duotone" />
-                  ) : (
-                    <Waveform size={22} weight="regular" />
-                  )}
-                </span>
-
-                <div className="lib-info">
-                  <span className="lib-name" title={file.filename}>
-                    {file.filename}
-                  </span>
-                  <span className="lib-meta">
-                    <span className="lib-ext font-data">{file.format.toUpperCase()}</span>
-                    <span className="lib-meta-text">
-                      {when ? `${file.sizeFormatted} · ${when}` : file.sizeFormatted}
-                    </span>
-                  </span>
-                </div>
-
-                <a
-                  href={`/api/download?path=${encodeURIComponent(file.path)}`}
-                  download
-                  className="lib-ico"
-                  style={{ color: 'var(--accent)' }}
-                  aria-label={`Guardar ${file.filename}`}
-                  title={`Guardar ${file.filename}`}
-                >
-                  <DownloadSimple size={23} weight="regular" aria-hidden="true" />
-                </a>
-                <button
-                  type="button"
-                  data-row-delete
-                  data-path={file.path}
-                  onClick={() => setPendingDelete({ type: 'single', file })}
-                  className="lib-ico"
-                  style={{ color: 'var(--danger)' }}
-                  aria-label={`Borrar ${file.filename}`}
-                  title={`Borrar ${file.filename}`}
-                >
-                  <Trash size={23} weight="duotone" aria-hidden="true" />
-                </button>
-              </div>
-            );
-          })}
+          {pageItems.map((file) => (
+            <LibraryRow
+              key={file.path}
+              file={file}
+              selected={selected.has(file.path)}
+              now={now}
+              onToggle={() => {
+                setBulkNotice(null);
+                setSelected(toggleSelected(selected, file.path));
+              }}
+              onDelete={() => setPendingDelete({ type: 'single', file })}
+            />
+          ))}
         </div>
       )}
 

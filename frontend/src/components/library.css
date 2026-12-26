@@ -1,4 +1,4 @@
-/* Pestaña Biblioteca y diálogo de confirmación (rediseño #74) */
+/* Pestaña Biblioteca y diálogo de confirmación */
 
 .lib-card {
   display: flex;
@@ -19,7 +19,7 @@
   }
 }
 
-/* ---------- Barra superior ---------- */
+/* Barra superior */
 .lib-toolbar {
   position: relative;
   display: flex;
@@ -29,6 +29,7 @@
 }
 .lib-toolbar > .lib-ico {
   margin-left: auto;
+  color: var(--ink);
 }
 /* Cada control se desvanece con la búsqueda abierta; visibility lo saca del orden de tabulación */
 .lib-ctl {
@@ -164,8 +165,6 @@
   flex: none;
   font-size: 13.5px;
   color: var(--muted);
-}
-.lib-ctl-fmt .dd-trigger::before {
   content: 'Formato';
 }
 
@@ -250,6 +249,10 @@
     opacity 220ms ease,
     visibility 0s linear 380ms;
 }
+.lib-search-ico {
+  display: flex;
+  color: var(--accent);
+}
 .lib-search[data-open='true'] {
   clip-path: inset(0 round 14px);
   opacity: 1;
@@ -283,7 +286,7 @@
   outline: none;
 }
 
-/* ---------- Cabecera de lista ---------- */
+/* Cabecera de lista */
 .lib-head {
   display: flex;
   flex-wrap: wrap;
@@ -300,6 +303,18 @@
   flex-wrap: wrap;
   gap: 2px;
   min-width: 0;
+}
+.lib-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lib-selection-count {
+  padding-right: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
 }
 .lib-counter {
   font-size: 12.5px;
@@ -415,7 +430,7 @@
   }
 }
 
-/* ---------- Filas ---------- */
+/* Filas */
 .lib-rows {
   display: flex;
   flex-direction: column;
@@ -438,6 +453,12 @@
   .lib-row[data-on='false']:hover {
     background: var(--well);
   }
+}
+.lib-ico-accent {
+  color: var(--accent);
+}
+.lib-ico-danger {
+  color: var(--danger);
 }
 .lib-tile {
   display: grid;
@@ -498,7 +519,7 @@
   color: var(--ink);
 }
 
-/* ---------- Estados ---------- */
+/* Estados */
 .lib-state {
   display: flex;
   flex-direction: column;
@@ -507,6 +528,17 @@
   padding: 48px 16px;
   text-align: center;
   outline: none;
+}
+.lib-loading {
+  color: var(--muted);
+}
+.lib-state-title {
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.lib-hint {
+  font-size: 13px;
+  color: var(--muted);
 }
 .lib-state-tile {
   display: grid;
@@ -528,7 +560,7 @@
   color: var(--accent);
 }
 
-/* ---------- Pie ---------- */
+/* Pie */
 .lib-foot {
   display: flex;
   flex-wrap: wrap;
@@ -611,7 +643,7 @@
   color: var(--muted);
 }
 
-/* ---------- Diálogo de confirmación ---------- */
+/* Diálogo de confirmación */
 .lib-dlg {
   width: calc(100% - 32px);
   max-width: 420px;
@@ -780,7 +812,7 @@
   }
 }
 
-/* ---------- Movimiento reducido: solo fundidos ---------- */
+/* Movimiento reducido: solo fundidos */
 @media (prefers-reduced-motion: reduce) {
   .lib-search,
   .lib-search[data-open='true'] {
