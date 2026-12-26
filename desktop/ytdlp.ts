@@ -29,9 +29,8 @@ export async function download(url: string, sha256: string, file: string): Promi
   await fs.promises.writeFile(file, data);
 }
 
-// La copia descargada más nueva, o null si la incluida en la app es igual o mejor.
+// Solo para el arranque: además borra las copias viejas y las descargas a medias.
 // Las versiones son fechas (2026.12.12), así que se comparan como texto.
-// Solo se llama al arrancar: borra las copias viejas y las descargas a medias.
 export function newestYtdlp(
   dir: string,
   bundled: string,

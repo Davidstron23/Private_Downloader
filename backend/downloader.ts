@@ -7,8 +7,6 @@ import { CancelledError, killTree, partialFiles } from './cancel';
 import { formatKind } from './converter';
 import type { FormatKind } from '../shared/formats';
 
-// ---- Types ----
-
 export interface VideoInfo {
   title: string;
   duration: number;
@@ -37,8 +35,6 @@ export interface DependencyStatus {
   ffmpeg: boolean;
 }
 
-// ---- Config ----
-
 export const DOWNLOADS_DIR: string =
   process.env.DOWNLOADS_DIR || path.join(__dirname, '..', 'downloads');
 
@@ -64,24 +60,19 @@ function kindDir(kind: FormatKind): string {
   return path.join(DOWNLOADS_DIR, kind === 'video' ? 'Video' : 'Audio');
 }
 
-// ---- yt-dlp command ----
-
-// Ejecutable suelto de yt-dlp: el del PATH o el que indique YTDLP_PATH (p. ej. el empaquetado con la app).
+// El yt-dlp del PATH, salvo que YTDLP_PATH indique otro (la app lo usa para la copia que actualiza).
 export function ytdlpCommand(env: NodeJS.ProcessEnv = process.env): string {
   return env.YTDLP_PATH?.trim() || 'yt-dlp';
 }
 
-// YouTube exige ejecutar JavaScript. El propio Node hace de motor y, en la app, lo hace Electron,
-// que con ELECTRON_RUN_AS_NODE se comporta como Node: así no hay que instalar otro programa.
-// --no-js-runtimes descarta deno, que yt-dlp prefiere si está instalado: todos los equipos usan el
-// mismo motor, y en las pruebas fue más rápido.
+// YouTube exige ejecutar JavaScript: lo hace Node (en la app, Electron con ELECTRON_RUN_AS_NODE).
+// --no-js-runtimes descarta deno, que yt-dlp prefiere si está: mismo motor en todos y más rápido.
 const JS_RUNTIME_ARGS = ['--no-js-runtimes', '--js-runtimes', `node:${process.execPath}`];
 const YTDLP_SPAWN_OPTIONS = {
   windowsHide: true,
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
 };
 
-// Lanza "<comando> --version": true si termina bien, false si falla o tarda demasiado.
 function probeCommand(command: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
@@ -106,9 +97,8 @@ function probeCommand(command: string): Promise<boolean> {
   });
 }
 
-// Solo se guarda el acierto: si falla se vuelve a leer YTDLP_PATH y a probar en la siguiente llamada,
-// así instalarlo o cambiar la ruta con la app abierta funciona sin reiniciar. Las llamadas
-// simultáneas comparten la misma prueba en curso.
+// Solo se guarda el acierto: así instalar yt-dlp o cambiar YTDLP_PATH vale sin reiniciar la app.
+// Las llamadas simultáneas comparten la prueba en curso.
 export function createYtdlpResolver(
   probe: (command: string) => Promise<boolean>,
   getCommand: () => string = () => ytdlpCommand(),
@@ -134,8 +124,6 @@ export const resolveYtdlpCommand = createYtdlpResolver(probeCommand);
 
 const YTDLP_MISSING_MESSAGE =
   'yt-dlp no está instalado. Descarga el ejecutable de yt-dlp y ponlo en el PATH, o indica su ruta en la variable YTDLP_PATH.';
-
-// ---- Video info ----
 
 // Guarda en `file` los datos del vídeo, para descargarlo luego sin volver a consultarlos.
 export async function writeInfoJson(url: string, file: string, signal: AbortSignal): Promise<void> {
@@ -171,8 +159,6 @@ export async function writeInfoJson(url: string, file: string, signal: AbortSign
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   await fs.promises.writeFile(file, json);
 }
-
-// ---- Download arguments ----
 
 // Marca la línea con el título y la duración que yt-dlp imprime justo antes de bajar.
 const INFO_PREFIX = 'pd-info:';
@@ -229,8 +215,6 @@ export function buildDownloadArgs(
     ...common,
   ];
 }
-
-// ---- Main download ----
 
 export async function downloadAudio(
   url: string,
@@ -395,8 +379,6 @@ export async function downloadAudio(
     });
   });
 }
-
-// ---- Check dependencies ----
 
 export async function checkDependencies(): Promise<DependencyStatus> {
   const checkFfmpeg = new Promise<boolean>((res) => {
