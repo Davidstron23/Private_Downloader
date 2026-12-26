@@ -69,6 +69,12 @@ const COPY_AUDIO: Record<string, string[]> = {
 
 const is8bit420 = (s: StreamInfo): boolean => s.pixFmt === 'yuv420p' || s.pixFmt === 'yuvj420p';
 
+const isEvenSize = ({ width, height }: StreamInfo): boolean =>
+  width !== undefined && height !== undefined && width % 2 === 0 && height % 2 === 0;
+
+// x264 y NVENC en 4:2:0 no admiten medidas impares: se recorta un píxel como mucho
+const CROP_TO_EVEN = ['-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2'];
+
 const COPY_VIDEO: Record<string, (stream: StreamInfo) => boolean> = {
   mp4: (s) => s.codec === 'h264' && is8bit420(s),
   webm: (s) => ['vp8', 'vp9', 'av1'].includes(s.codec),
@@ -104,6 +110,8 @@ export interface StreamInfo {
   type: string;
   codec: string;
   pixFmt: string | null;
+  width?: number;
+  height?: number;
 }
 
 export interface MediaInfo {
@@ -144,8 +152,9 @@ export function buildConvertArgs(
       nvenc && format === 'mp4' && allFit(info, 'video', is8bit420)
         ? NVENC_MP4
         : VIDEO_ENCODE[format];
+    const crop = format === 'mp4' && !allFit(info, 'video', isEvenSize) ? CROP_TO_EVEN : [];
     codecs = [
-      ...(isAudio ? [] : copyVideo ? ['-c:v', 'copy'] : video),
+      ...(isAudio ? [] : copyVideo ? ['-c:v', 'copy'] : [...video, ...crop]),
       ...(copyAudio ? ['-c:a', 'copy'] : AUDIO_ENCODE[format]),
       ...(CONTAINER_OPTIONS[format] ?? []),
     ];
@@ -163,9 +172,14 @@ export function buildConvertArgs(
   ];
 }
 
-export function conversionOutputName(originalName: string, format: string, dir: string): string {
+export function conversionOutputName(
+  originalName: string,
+  format: string,
+  dir: string,
+  isTaken?: (name: string) => boolean,
+): string {
   const base = path.basename(originalName, path.extname(originalName));
-  return uniqueFilename(dir, base, `.${format}`);
+  return uniqueFilename(dir, base, `.${format}`, isTaken);
 }
 
 export function isSameFormat(originalName: string, format: string): boolean {
@@ -209,6 +223,8 @@ export function parseProbe(stdout: string): MediaInfo {
         // un códec que ffprobe no reconoce no trae nombre, pero el flujo sigue existiendo
         codec: typeof s.codec_name === 'string' ? s.codec_name : '',
         pixFmt: typeof s.pix_fmt === 'string' ? s.pix_fmt : null,
+        width: typeof s.width === 'number' ? s.width : undefined,
+        height: typeof s.height === 'number' ? s.height : undefined,
       })),
   };
 }
@@ -222,7 +238,7 @@ export function probeMedia(input: string): Promise<MediaInfo> {
         '-v',
         'error',
         '-show_entries',
-        'format=duration,format_name:stream=codec_type,codec_name,pix_fmt',
+        'format=duration,format_name:stream=codec_type,codec_name,pix_fmt,width,height',
         '-of',
         'json',
         input,
@@ -268,8 +284,6 @@ export async function convertFile(
   } catch (err) {
     if (err instanceof CancelledError || err instanceof MissingAudioError) throw err;
     console.error('NVENC no ha podido convertir, se reintenta con x264');
-    // -n no sobrescribe: hay que quitar la salida a medias
-    await fs.promises.rm(output, { force: true });
     // el reintento empieza de cero: se calla hasta pasar lo ya avisado para que la barra no retroceda
     await runFfmpeg(
       software,
@@ -290,6 +304,8 @@ function runFfmpeg(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new CancelledError());
+    // Solo se borra lo que escriba esta ejecución: con -n lo que ya estaba sigue intacto
+    const existed = fs.existsSync(output);
     const proc = spawn('ffmpeg', args, { windowsHide: true });
     let aborted = false;
     const onAbort = (): void => {
@@ -317,14 +333,14 @@ function runFfmpeg(
     });
     proc.on('close', (code) => {
       signal?.removeEventListener('abort', onAbort);
-      if (aborted) {
+      if ((aborted || code !== 0) && !existed) {
         try {
           fs.rmSync(output, { force: true });
         } catch {
           // best effort
         }
-        return reject(new CancelledError());
       }
+      if (aborted) return reject(new CancelledError());
       if (code === 0) return resolve();
       console.error(`ffmpeg terminó con código ${code}:
 ${stderr}`);

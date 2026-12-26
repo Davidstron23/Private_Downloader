@@ -311,7 +311,7 @@ export async function downloadAudio(
       stderr += data.toString();
     });
 
-    ytdlp.on('close', (code: number | null) => {
+    const onClose = (code: number | null): void => {
       signal?.removeEventListener('abort', onAbort);
       // Con el proceso ya cerrado (Windows bloquea los ficheros abiertos) se borran los restos
       if (aborted) {
@@ -385,14 +385,28 @@ export async function downloadAudio(
         const dir: string = path.dirname(filepath);
         const newName: string = uniqueFilename(dir, title, ext);
         const newPath: string = path.join(dir, newName);
-        fs.renameSync(filepath, newPath);
-        filepath = newPath;
+        try {
+          fs.renameSync(filepath, newPath);
+          filepath = newPath;
+        } catch (err) {
+          // La descarga ya es válida: el antivirus puede retener el fichero un momento
+          console.error('No se pudo renombrar la descarga:', err);
+        }
       }
 
       const filename: string = path.basename(filepath);
       const relPath: string = path.relative(DOWNLOADS_DIR, filepath).split(path.sep).join('/');
       onProgress({ phase: 'complete', percent: 100, filename, path: relPath });
       resolve({ filename, path: relPath, filepath, title });
+    };
+
+    ytdlp.on('close', (code: number | null) => {
+      // Una excepción dentro de un evento no rechaza la promesa sola y la cola se quedaría colgada
+      try {
+        onClose(code);
+      } catch (err) {
+        reject(err);
+      }
     });
 
     ytdlp.on('error', (err: NodeJS.ErrnoException) => {

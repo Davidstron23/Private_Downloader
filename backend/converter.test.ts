@@ -442,6 +442,34 @@ describe('parseProbe', () => {
   });
 });
 
+describe('buildConvertArgs (medidas impares)', () => {
+  const sized = (width: number, height: number): MediaInfo =>
+    infoOf([{ type: 'video', codec: 'vp9', pixFmt: 'yuv420p', width, height }, opus]);
+  const crop = 'crop=trunc(iw/2)*2:trunc(ih/2)*2';
+
+  it('mp4 recorta a par al recodificar, también con la tarjeta o sin saber las medidas', () => {
+    for (const info of [sized(321, 240), sized(320, 241), NO_INFO]) {
+      for (const nvenc of [false, true]) {
+        const args = buildConvertArgs('in', 'out.mp4', 'mp4', info, nvenc);
+        expect(optionValue(args, '-vf')).toBe(crop);
+      }
+    }
+  });
+
+  it('no filtra con medidas pares, al copiar el vídeo ni fuera de mp4', () => {
+    expect(buildConvertArgs('in', 'out.mp4', 'mp4', sized(320, 240))).not.toContain('-vf');
+    expect(buildConvertArgs('in', 'out.mp4', 'mp4', infoOf([h264, aac]))).not.toContain('-vf');
+    for (const format of ['webm', 'mkv', 'mp3']) {
+      expect(buildConvertArgs('in', 'out', format, sized(321, 241))).not.toContain('-vf');
+    }
+  });
+
+  it('ffprobe aporta el ancho y el alto', () => {
+    const json = JSON.stringify({ streams: [{ codec_type: 'video', width: 321, height: 241 }] });
+    expect(parseProbe(json).streams[0]).toMatchObject({ width: 321, height: 241 });
+  });
+});
+
 describe('buildConvertArgs (NVENC)', () => {
   const vp9: StreamInfo = { type: 'video', codec: 'vp9', pixFmt: 'yuv420p' };
 
@@ -578,6 +606,22 @@ describe('convertFile (NVENC con vuelta a x264)', () => {
       MissingAudioError,
     );
     expect(encoders).toHaveLength(1);
+  });
+
+  it('una conversión fallida no deja la salida a medias', async () => {
+    runs = [fail];
+    await expect(convertFile('in.webm', output, 'webm', info)).rejects.toThrow();
+    expect(fs.existsSync(output)).toBe(false);
+  });
+
+  it('cancelar tampoco borra una salida que ya existía', async () => {
+    fs.writeFileSync(output, 'de antes');
+    const ac = new AbortController();
+    runs = [() => ac.abort()];
+    await expect(
+      convertFile('in.webm', output, 'mp4', info, undefined, ac.signal),
+    ).rejects.toBeInstanceOf(CancelledError);
+    expect(fs.existsSync(output)).toBe(true);
   });
 
   it('si la salida ya existía ni prueba la tarjeta ni la borra', async () => {

@@ -26,6 +26,8 @@ describe('isValidYouTubeUrl', () => {
       'https://youtu.be/dQw4w9WgXcQ',
       'https://www.youtube.com/shorts/abc123XYZ_-',
       'https://music.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://m.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://m.youtube.com/shorts/abc123XYZ_-',
     ];
     for (const url of urls) {
       expect(isValidYouTubeUrl(url), url).toBe(true);
@@ -43,7 +45,15 @@ describe('isValidYouTubeUrl', () => {
   });
 
   it('rechaza otros dominios, el texto vacío y el texto suelto', () => {
-    const texts = ['https://vimeo.com/123456', 'https://example.com/watch?v=abc', '', 'hola mundo'];
+    const texts = [
+      'https://vimeo.com/123456',
+      'https://example.com/watch?v=abc',
+      '',
+      'hola mundo',
+      'https://mm.youtube.com/watch?v=abc',
+      'https://m.youtube.com.example.com/watch?v=abc',
+      'https://myoutube.com/shorts/abc',
+    ];
     for (const text of texts) {
       expect(isValidYouTubeUrl(text), JSON.stringify(text)).toBe(false);
     }
@@ -308,5 +318,42 @@ describe('downloadAudio', () => {
     await exit(downloads[1], '', 1);
     await expect(result).rejects.toThrow('Error al descargar');
     expect(phases).toEqual(['error']);
+  });
+
+  it('si no se puede renombrar al título limpio, la descarga vale con su nombre', async () => {
+    const { downloads } = mockYtdlp();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'renombrado-'));
+    const file = path.join(dir, 'Canción [jNQXAC9IVRw].mp3');
+    fs.writeFileSync(file, 'x');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+      throw new Error('EPERM');
+    });
+    try {
+      const result = downloadAudio(url, 'mp3');
+      await vi.waitFor(() => expect(downloads).toHaveLength(1));
+      await exit(downloads[0], `[ExtractAudio] Destination: ${file}\n`, 0);
+
+      await expect(result).resolves.toMatchObject({ filepath: file, title: 'Canción' });
+    } finally {
+      vi.restoreAllMocks();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('cualquier otro fallo al cerrar rechaza la promesa', async () => {
+    const { downloads } = mockYtdlp();
+    vi.spyOn(fs, 'readdirSync').mockImplementation(() => {
+      throw new Error('EPERM');
+    });
+    try {
+      const result = downloadAudio(url, 'mp3');
+      const rejected = expect(result).rejects.toThrow('EPERM');
+      await vi.waitFor(() => expect(downloads).toHaveLength(1));
+      await exit(downloads[0], '', 0);
+      await rejected;
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

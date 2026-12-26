@@ -188,12 +188,16 @@ app.post('/api/files/delete', (req: Request, res: Response) => {
   res.json(deleteLibraryFiles(DOWNLOADS_DIR, paths));
 });
 
+// Salidas de conversiones en marcha, que aún no tienen por qué existir en disco
+const reservedOutputs = new Set<string>();
+
 const convert = async (req: Request, res: Response) => {
   const file = req.file;
   if (!file) {
     return res.status(400).json({ error: 'No se ha enviado ningún fichero' });
   }
 
+  let reserved: string | undefined;
   try {
     const format = req.body?.format;
     if (typeof format !== 'string' || !CONVERT_FORMATS.includes(format)) {
@@ -214,7 +218,13 @@ const convert = async (req: Request, res: Response) => {
     const subdir = outputSubdir(format);
     const outDir = path.join(DOWNLOADS_DIR, subdir);
     fs.mkdirSync(outDir, { recursive: true });
-    const filename = conversionOutputName(originalName, format, outDir);
+    // En minúsculas porque Windows no distingue mayúsculas
+    const keyOf = (name: string): string => path.join(outDir, name).toLowerCase();
+    const filename = conversionOutputName(originalName, format, outDir, (name) =>
+      reservedOutputs.has(keyOf(name)),
+    );
+    reserved = keyOf(filename);
+    reservedOutputs.add(reserved);
 
     // A partir de aquí la respuesta es un stream NDJSON: un evento JSON por línea.
     const info = await probeMedia(file.path);
@@ -239,7 +249,8 @@ const convert = async (req: Request, res: Response) => {
 
     let lastPercent: number | null = null;
     const sendPercent = (percent: number | null): void => {
-      if (percent !== null && percent === lastPercent) return;
+      // ffmpeg a veces informa de un tiempo anterior: la barra no debe retroceder
+      if (percent !== null && lastPercent !== null && percent <= lastPercent) return;
       lastPercent = percent;
       send({ type: 'progress', percent });
     };
@@ -289,6 +300,7 @@ const convert = async (req: Request, res: Response) => {
     });
     res.end();
   } finally {
+    if (reserved) reservedOutputs.delete(reserved);
     await fs.promises.rm(file.path, { force: true }).catch(() => {});
   }
 };
@@ -463,7 +475,12 @@ export async function startServer({
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Audio'), { recursive: true });
   fs.mkdirSync(path.join(DOWNLOADS_DIR, 'Converted', 'Video'), { recursive: true });
   // Restos de una sesión que no llegó a cerrarse bien
-  fs.rmSync(INFO_DIR, { recursive: true, force: true });
+  try {
+    fs.rmSync(INFO_DIR, { recursive: true, force: true });
+  } catch (err) {
+    // Windows puede tener un fichero retenido: no es motivo para no arrancar
+    console.error('No se pudieron borrar los temporales:', err);
+  }
   const migrated = migrateRootFiles(DOWNLOADS_DIR);
   if (migrated > 0) {
     console.log(`Moved ${migrated} file(s) from downloads/ into Audio/ and Video/`);
