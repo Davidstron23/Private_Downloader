@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -103,6 +103,21 @@ describe('listLibraryFiles', () => {
     const files = listLibraryFiles(dir);
 
     expect(files.map((f) => f.filename)).toEqual(['nuevo.mp4', 'medio.mp3', 'viejo.mp3']);
+  });
+
+  it('omite el fichero que desaparece entre listar y leer sus datos', () => {
+    write(dir, 'Audio/queda.mp3');
+    write(dir, 'Audio/borrado.mp3');
+    const statSync = fs.statSync;
+    const spy = vi.spyOn(fs, 'statSync').mockImplementation(((file: string) => {
+      if (file.endsWith('borrado.mp3')) throw Object.assign(new Error(), { code: 'ENOENT' });
+      return statSync(file);
+    }) as typeof fs.statSync);
+
+    const files = listLibraryFiles(dir);
+    spy.mockRestore();
+
+    expect(files.map((f) => f.filename)).toEqual(['queda.mp3']);
   });
 
   it('no falla si las carpetas Audio o Video no existen', () => {

@@ -42,13 +42,21 @@ export function listLibraryFiles(dir: string): FileInfo[] {
   for (const { folder, kind, source } of KIND_FOLDERS) {
     const folderPath = path.join(dir, folder);
     if (!fs.existsSync(folderPath)) continue;
+    // path.join por fichero cuesta: `f` es un nombre suelto y no hay nada que normalizar
+    const prefix = folderPath + path.sep;
 
     for (const f of fs.readdirSync(folderPath)) {
-      if (!LIBRARY_EXTENSIONS.includes(path.extname(f).toLowerCase())) continue;
-      const stats = fs.statSync(path.join(folderPath, f));
+      const ext = path.extname(f);
+      if (!LIBRARY_EXTENSIONS.includes(ext.toLowerCase())) continue;
+      let stats: fs.Stats;
+      try {
+        stats = fs.statSync(prefix + f);
+      } catch {
+        continue; // borrado o renombrado entre listar y leer
+      }
       files.push({
         filename: f,
-        format: path.extname(f).replace('.', '').toUpperCase(),
+        format: ext.slice(1).toUpperCase(),
         size: stats.size,
         sizeFormatted: formatBytes(stats.size),
         createdAt: stats.birthtime,
@@ -59,7 +67,7 @@ export function listLibraryFiles(dir: string): FileInfo[] {
     }
   }
 
-  return files.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  return files.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
 export function resolveLibraryPath(dir: string, relPath: string): string | null {

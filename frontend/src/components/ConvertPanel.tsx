@@ -17,6 +17,7 @@ import {
   totalProgress,
 } from '../convert';
 import { ConvertEvent, parseNdjson } from '../ndjson';
+import { invalidateLibrary } from '../libraryCache';
 import ActionButton from './ActionButton';
 import Listbox from './Listbox';
 
@@ -103,6 +104,8 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
     const finish = (message: string | null, done?: ConvertResult): void => {
       if (finished) return;
       finished = true;
+      // También con error: el servidor borra la salida a medias, que pudo llegar a listarse
+      invalidateLibrary();
       if (done) {
         setProgress(100);
         setResult(done);
@@ -170,6 +173,7 @@ export default function ConvertPanel({ onConverted, onBusyChange }: ConvertPanel
       if (cancelledRef.current) {
         // Cancelada por el usuario: vuelve a reposo sin error y conserva el fichero
         finished = true;
+        invalidateLibrary();
         setProgress(0);
         setPercent(null);
         setPhase('idle');
