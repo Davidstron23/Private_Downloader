@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 
-// Palabras que, solas o combinadas, hacen de una etiqueta entre ( ) o [ ] relleno sin valor.
 const FILLER_WORDS =
   'official|oficial|music|video|vídeo|videoclip|audio|lyric|lyrics|letra|visualizer|hd|hq|4k';
 
