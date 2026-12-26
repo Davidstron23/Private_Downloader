@@ -38,7 +38,7 @@ it('download:prepare solo se emite con conexión y cuando la lista cambia', () =
   };
 
   act(() => root.render(createElement(Probe)));
-  const socket = vi.mocked(io).mock.results.at(-1)!.value as Socket;
+  const socket = vi.mocked(io).mock.results.slice(-1)[0].value as Socket;
   const emit = vi.spyOn(socket, 'emit').mockImplementation(() => socket);
   const connect = () => act(() => socket.listeners('connect').forEach((listener) => listener()));
   const prepared = () =>
@@ -73,7 +73,7 @@ it('al caerse el socket, lo que estaba en curso queda cancelado y la cola limpia
   };
 
   act(() => root.render(createElement(Probe)));
-  const socket = vi.mocked(io).mock.results.at(-1)!.value as Socket;
+  const socket = vi.mocked(io).mock.results.slice(-1)[0].value as Socket;
   vi.spyOn(socket, 'emit').mockImplementation(() => socket);
   const receive = (event: string, data?: unknown) =>
     act(() => socket.listeners(event).forEach((listener) => listener(data)));
