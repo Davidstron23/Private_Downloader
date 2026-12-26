@@ -143,48 +143,12 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
     invalidateLibrary();
   };
 
-  const deleteFile = async (file: FileItem): Promise<void> => {
+  // Borra en el servidor y quita las filas. Devuelve cuántas salieron, o null si la petición falló
+  const removeFiles = async (
+    paths: string[],
+    focusTarget: () => { index: number } | 'heading',
+  ): Promise<number | null> => {
     dropCache();
-    setBulkError(null);
-    setBulkNotice(null);
-    try {
-      const res = await fetch(`/api/files?path=${encodeURIComponent(file.path)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      // Posición de la fila en pantalla, para devolver el foco a su vecina
-      const buttons = Array.from(
-        rootRef.current?.querySelectorAll<HTMLButtonElement>('[data-row-delete]') ?? [],
-      );
-      const index = buttons.findIndex((b) => b.dataset.path === file.path);
-      pendingFocus.current = buttons.length <= 1 || index === -1 ? 'heading' : { index };
-      setFiles((prev) => prev.filter((f) => f.path !== file.path));
-      setSelected((prev) => {
-        if (!prev.has(file.path)) return prev;
-        const next = new Set(prev);
-        next.delete(file.path);
-        return next;
-      });
-    } catch (err) {
-      console.error('Failed to delete file:', err);
-      setBulkError(`No se pudo borrar «${file.filename}»`);
-    } finally {
-      // Otra visita a la pestaña pudo guardar la lista mientras se borraba
-      invalidateLibrary();
-    }
-  };
-
-  // Cambiar búsqueda o filtros descarta la selección y su error
-  const resetSelection = (): void => {
-    setSelected(new Set());
-    setBulkError(null);
-    setBulkNotice(null);
-  };
-
-  const deleteSelected = async (): Promise<void> => {
-    const paths = selectedPaths;
-    dropCache();
-    setBulkDeleting(true);
     setBulkError(null);
     setBulkNotice(null);
     try {
@@ -202,22 +166,53 @@ export default function FileLibrary({ refreshTrigger }: FileLibraryProps) {
         ...result.deleted,
         ...result.failed.filter((f) => f.error === 'File not found').map((f) => f.path),
       ]);
-      if (gone.size > 0) pendingFocus.current = 'heading';
+      if (gone.size > 0) pendingFocus.current = focusTarget();
       setFiles((prev) => prev.filter((f) => !gone.has(f.path)));
       setSelected((prev) => new Set([...prev].filter((p) => !gone.has(p))));
-      if (gone.size > 0) setBulkNotice(bulkDeleteMessage(gone.size));
-      const k = result.failed.filter((f) => !gone.has(f.path)).length;
-      if (k > 0)
-        setBulkError(
-          k === 1 ? 'No se pudo borrar 1 fichero' : `No se pudieron borrar ${k} ficheros`,
-        );
+      return gone.size;
     } catch (err) {
       console.error('Failed to delete files:', err);
-      setBulkError('No se pudo completar el borrado');
+      return null;
     } finally {
+      // Otra visita a la pestaña pudo guardar la lista mientras se borraba
       invalidateLibrary();
-      setBulkDeleting(false);
     }
+  };
+
+  // El foco va a la fila vecina: hay que mirar su posición antes de quitarla
+  const neighbourOf = (path: string): { index: number } | 'heading' => {
+    const buttons = Array.from(
+      rootRef.current?.querySelectorAll<HTMLButtonElement>('[data-row-delete]') ?? [],
+    );
+    const index = buttons.findIndex((b) => b.dataset.path === path);
+    return buttons.length <= 1 || index === -1 ? 'heading' : { index };
+  };
+
+  const deleteFile = async (file: FileItem): Promise<void> => {
+    const gone = await removeFiles([file.path], () => neighbourOf(file.path));
+    if (!gone) setBulkError(`No se pudo borrar «${file.filename}»`);
+  };
+
+  // Cambiar búsqueda o filtros descarta la selección y su error
+  const resetSelection = (): void => {
+    setSelected(new Set());
+    setBulkError(null);
+    setBulkNotice(null);
+  };
+
+  const deleteSelected = async (): Promise<void> => {
+    const paths = selectedPaths;
+    setBulkDeleting(true);
+    const gone = await removeFiles(paths, () => 'heading');
+    setBulkDeleting(false);
+    if (gone === null) {
+      setBulkError('No se pudo completar el borrado');
+      return;
+    }
+    if (gone > 0) setBulkNotice(bulkDeleteMessage(gone));
+    const k = paths.length - gone;
+    if (k > 0)
+      setBulkError(k === 1 ? 'No se pudo borrar 1 fichero' : `No se pudieron borrar ${k} ficheros`);
   };
 
   const confirmDelete = (): void => {

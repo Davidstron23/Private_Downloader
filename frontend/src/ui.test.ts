@@ -104,11 +104,7 @@ describe('linkCounterParts', () => {
 });
 
 describe('statusPillState', () => {
-  const deps = (ytdlp: boolean, ffmpeg: boolean) => ({
-    status: 'ok',
-    dependencies: { ytdlp, ffmpeg },
-    message: '',
-  });
+  const deps = (ytdlp: boolean, ffmpeg: boolean) => ({ dependencies: { ytdlp, ffmpeg } });
 
   it('sin estado del servidor está conectando', () => {
     expect(statusPillState(false, null).tone).toBe('connecting');

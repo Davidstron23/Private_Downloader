@@ -27,24 +27,6 @@ describe('nextIndex', () => {
     expect(nextIndex(2, 5, 'End')).toBe(4);
   });
 
-  it('salta las opciones deshabilitadas', () => {
-    const isDisabled = (i: number) => i === 1;
-    expect(nextIndex(0, 3, 'ArrowDown', { isDisabled })).toBe(2);
-    expect(nextIndex(2, 3, 'ArrowUp', { isDisabled })).toBe(0);
-  });
-
-  it('si no hay nada habilitado en esa dirección, no se mueve', () => {
-    const isDisabled = (i: number) => i > 0;
-    expect(nextIndex(0, 3, 'ArrowDown', { isDisabled })).toBe(0);
-    expect(nextIndex(0, 3, 'End', { isDisabled })).toBe(0);
-  });
-
-  it('Home y End respetan las deshabilitadas', () => {
-    const isDisabled = (i: number) => i === 0 || i === 4;
-    expect(nextIndex(2, 5, 'Home', { isDisabled })).toBe(1);
-    expect(nextIndex(2, 5, 'End', { isDisabled })).toBe(3);
-  });
-
   it('otras teclas no mueven; lista vacía devuelve -1', () => {
     expect(nextIndex(1, 4, 'a')).toBe(1);
     expect(nextIndex(0, 0, 'ArrowDown')).toBe(-1);

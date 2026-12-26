@@ -7,9 +7,6 @@ import { nextIndex } from '../listbox';
 interface KindSwitchProps {
   value: FormatKind;
   onChange: (kind: FormatKind) => void;
-  // Tipos que se pueden elegir; los demás se muestran deshabilitados
-  allowedKinds?: FormatKind[];
-  ariaLabel?: string;
 }
 
 const KINDS: { kind: FormatKind; label: string }[] = [
@@ -18,20 +15,12 @@ const KINDS: { kind: FormatKind; label: string }[] = [
 ];
 
 // Interruptor deslizante Audio / Vídeo: radiogroup con flechas y pieza que se desliza
-export default function KindSwitch({
-  value,
-  onChange,
-  allowedKinds = ['audio', 'video'],
-  ariaLabel = 'Tipo de descarga',
-}: KindSwitchProps) {
+export default function KindSwitch({ value, onChange }: KindSwitchProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndex = KINDS.findIndex((k) => k.kind === value);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const target = nextIndex(index, KINDS.length, e.key, {
-      wrap: true,
-      isDisabled: (i) => !allowedKinds.includes(KINDS[i].kind),
-    });
+    const target = nextIndex(index, KINDS.length, e.key, { wrap: true });
     if (target === index || e.key === 'Tab') return;
     e.preventDefault();
     onChange(KINDS[target].kind);
@@ -39,7 +28,7 @@ export default function KindSwitch({
   };
 
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="sw-track">
+    <div role="radiogroup" aria-label="Tipo de descarga" className="sw-track">
       <span
         aria-hidden="true"
         className="sw-thumb"
@@ -47,7 +36,6 @@ export default function KindSwitch({
       />
       {KINDS.map(({ kind, label }, i) => {
         const checked = kind === value;
-        const disabled = !allowedKinds.includes(kind);
         return (
           <button
             key={kind}
@@ -57,7 +45,6 @@ export default function KindSwitch({
             type="button"
             role="radio"
             aria-checked={checked}
-            disabled={disabled}
             tabIndex={checked ? 0 : -1}
             onClick={() => onChange(kind)}
             onKeyDown={(e) => handleKeyDown(e, i)}

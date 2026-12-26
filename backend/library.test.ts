@@ -4,12 +4,12 @@ import os from 'os';
 import path from 'path';
 import {
   deleteLibraryFiles,
-  formatBytes,
   isValidPathList,
   listLibraryFiles,
   migrateRootFiles,
   resolveLibraryPath,
 } from './library';
+import { formatBytes } from '../shared/size';
 
 function write(dir: string, rel: string): void {
   const full = path.join(dir, rel);
