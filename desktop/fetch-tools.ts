@@ -2,9 +2,9 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { BUNDLED_YTDLP, download } from './ytdlp.ts';
+import { BUNDLED_YTDLP, download, TAR } from './ytdlp.ts';
 
-const YTDLP_URL = `https://github.com/yt-dlp/yt-dlp/releases/download/${BUNDLED_YTDLP.version}/yt-dlp.exe`;
+const YTDLP_URL = `https://github.com/yt-dlp/yt-dlp/releases/download/${BUNDLED_YTDLP.version}/yt-dlp_win.zip`;
 const FFMPEG = {
   url: 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.7z',
   sha256: '835b9a733445ba7a56a37a26cf7bde84e2f3ce7da2a8ec984276bb2abb1b922c',
@@ -26,13 +26,16 @@ async function main() {
   fs.mkdirSync(path.dirname(DONE_FILE), { recursive: true });
 
   const archive = path.resolve('dist', 'ffmpeg.7z');
+  const zip = path.resolve('dist', 'yt-dlp.zip');
   console.log('Descargando yt-dlp y ffmpeg...');
   await Promise.all([
-    download(YTDLP_URL, BUNDLED_YTDLP.sha256, path.join(TOOLS_DIR, 'yt-dlp.exe')),
+    download(YTDLP_URL, BUNDLED_YTDLP.sha256, zip),
     download(FFMPEG.url, FFMPEG.sha256, archive),
   ]);
-  // El tar de Windows abre 7z; el de Git Bash, que puede ir antes en el PATH, no.
-  execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), [
+  // yt-dlp.exe y su carpeta _internal, junto a ffmpeg.
+  execFileSync(TAR, ['-xf', zip, '-C', TOOLS_DIR]);
+  fs.rmSync(zip);
+  execFileSync(TAR, [
     '-xf',
     archive,
     '-C',
